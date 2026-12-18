@@ -250,7 +250,7 @@ fn health_query_source_and_cancel_are_real_http_requests() {
     assert_eq!(status, 200);
     let health: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(health["service"], "archmeld");
-    assert_eq!(health["contract_version"], "1.0");
+    assert_eq!(health["contract_version"], "1.2");
 
     let query = json!({
         "project_id": PROJECT,

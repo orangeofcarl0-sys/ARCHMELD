@@ -31,6 +31,7 @@ pub struct RootRecord {
     pub active: bool,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SessionRecord {
     pub session_id: String,
     pub mode: String,
@@ -102,9 +103,22 @@ pub fn open_project(store: &mut Store, request: OpenRequest<'_>) -> Result<Value
     upsert_project_root(&tx, request.project_id, &workspace_text, now)?;
     let session_id = format!(
         "session.{}",
-        short_hash(&format!("{}:{}:{}:{}", request.project_id, now, std::process::id(), revision))
+        hash::short_bytes(
+            format!(
+                "{}:{}:{}:{}",
+                request.project_id,
+                now,
+                std::process::id(),
+                revision
+            )
+            .as_bytes(),
+            32,
+        )
     );
-    let owner_token = short_hash(&format!("owner:{}:{}:{}", session_id, std::process::id(), now));
+    let owner_token = hash::short_bytes(
+        format!("owner:{}:{}:{}", session_id, std::process::id(), now).as_bytes(),
+        32,
+    );
     tx.execute(
         "INSERT INTO sessions
          (session_id, project_id, mode, state, workspace_root, state_root, owner_pid, owner_token, created_at)
@@ -190,6 +204,18 @@ fn upsert_project_root(
     Ok(())
 }
 
+/// Stable workspace handle derived from a canonical root. The server's
+/// `--allow-workspace` handles and the offline CLI use the same derivation, so
+/// a grant issued by one can be checked by the other.
+pub fn derived_workspace_handle(root: &Path) -> Result<String> {
+    let canonical = canonical_dir(root)?;
+    let digest = crate::hash::digest_bytes(canonical.to_string_lossy().as_bytes());
+    Ok(format!(
+        "ws.{}",
+        &digest.trim_start_matches("sha256:")[..16]
+    ))
+}
+
 /// Open through a trusted workspace handle. The handle->project mapping is
 /// persisted, so reopening the same handle after a server restart keeps the
 /// project id even though a new session is created.
@@ -214,7 +240,10 @@ pub fn open_project_for_handle(
         Some(id) => id,
         None => format!(
             "project.{}",
-            short_hash(&format!("{handle}:{}", crate::store::now_unix()))
+            hash::short_bytes(
+                format!("{handle}:{}", crate::store::now_unix()).as_bytes(),
+                32,
+            )
         ),
     };
     let project = open_project(
@@ -389,7 +418,10 @@ pub fn promote_project(store: &mut Store, project_id: &str) -> Result<Value> {
         "UPDATE projects SET mode='manager', state='open', revision=revision+1 WHERE project_id=?1",
         (project_id,),
     )?;
-    let new_session = format!("session.{}", short_hash(&format!("promote:{}:{now}", project_id)));
+    let new_session = format!(
+        "session.{}",
+        hash::short_bytes(format!("promote:{}:{now}", project_id).as_bytes(), 32)
+    );
     tx.execute(
         "INSERT INTO sessions
          (session_id, project_id, mode, state, workspace_root, state_root, owner_pid, owner_token, created_at)
@@ -400,7 +432,7 @@ pub fn promote_project(store: &mut Store, project_id: &str) -> Result<Value> {
             workspace_root,
             state_root,
             std::process::id() as i64,
-            short_hash(&format!("owner:{new_session}")),
+            hash::short_bytes(format!("owner:{new_session}").as_bytes(), 32),
             now,
         ),
     )?;
@@ -483,6 +515,8 @@ fn verify_project_objects(store: &Store, project_id: &str) -> Result<Value> {
         project_id,
         &mut digests,
     )?;
+    collect_column(store, "SELECT manifest_digest FROM snapshot_graphs WHERE project_id=?1", project_id, &mut digests)?;
+    collect_column(store, "SELECT ar.digest FROM artifact_refs ar JOIN snapshots s ON s.snapshot_id=ar.owner_id WHERE ar.owner_type='snapshot' AND s.project_id=?1", project_id, &mut digests)?;
     collect_column(
         store,
         "SELECT artifact_digest FROM runtime_runs WHERE project_id=?1 AND artifact_digest IS NOT NULL",
@@ -754,11 +788,3 @@ fn inside(child: &Path, parent: &Path) -> bool {
     child == parent || child.starts_with(&format!("{parent}/"))
 }
 
-fn short_hash(text: &str) -> String {
-    let digest = hash::digest_bytes(text.as_bytes());
-    digest
-        .trim_start_matches("sha256:")
-        .chars()
-        .take(32)
-        .collect()
-}

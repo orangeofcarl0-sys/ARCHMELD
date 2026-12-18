@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0",
+  "recorded_at": "2026-12-12",
+  "scope": "storage maintenance D3: migration 0022, CAS GC CLI, runtime/audit/index-run/jobs/idempotency/events retention, index export cleanup",
+  "decisions": {
+    "maintenance_commands_default": "dry-run; --apply required",
+    "gc_grace_seconds_default": 86400,
+    "audit_before_delete": "NDJSON + SHA256 export under <state>/exports/audit/",
+    "runtime_reference_guard": ["pin", "claim", "architecture", "review_report", "job", "investigation"],
+    "index_runs": "keep newest row per (project, snapshot)",
+    "index_export": "remove after import unless --keep-export",
+    "lock": "<state>/.maintenance.lock held by every --apply maintenance command"
+  },
+  "changes": [
+    "SCHEMA_VERSION 22 + 0022_storage_maintenance.sql",
+    "Store maintenance methods keep direct SQL inside evidence/store",
+    "archmeld storage gc|prune CLI and surface-effects entries",
+    "access_audit_retention watermark + list_access_audit resync_required",
+    "runtime run deletion cleans evidence, relation_evidence, orphan observed relations and artifact_refs",
+    "ExportGuard for index/refresh NDJSON"
+  ],
+  "verification": {
+    "core_lib": "44 passed",
+    "api_lib": "6 passed",
+    "api_bin": "18 passed",
+    "drift_recovery": "6 passed",
+    "runtime_causal": "3 passed",
+    "query_api": "6 passed",
+    "diff_review": "11 passed",
+    "cli_exit": "7 passed",
+    "authority_http": "4 passed",
+    "http_contract": "3 passed",
+    "fast_lane": {
+      "command": "python tooling/test_lane.py --lane fast --check-budget",
+      "exit_code": 0,
+      "duration_s": 511.656,
+      "target_fast_gb": 6.0,
+      "duplicates_gb": 0.73,
+      "post_sweep_target_fast_gb": 5.27,
+      "post_sweep_duplicates_gb": 0.0,
+      "budget_ok": true
+    },
+    "surface_effects": "38 CLI / 70 HTTP, passed",
+    "pack_check": "13/14 groups; only pre-existing AT067 not_run conflict",
+    "architecture_debt": {
+      "sql_store_conn_oneline": 71,
+      "baseline_sql_store_conn_oneline": 71,
+      "sql_store_conn_multiline": 77,
+      "baseline_sql_store_conn_multiline": 79,
+      "sql_tx_calls": 49,
+      "baseline_sql_tx_calls": 61,
+      "files_over_800": 24,
+      "baseline_files_over_800": 24
+    }
+  },
+  "real_state_smoke": {
+    "source": "target/b016-tp-state (schema 18 via ledger-migrate copy)",
+    "runtime_prune": {
+      "candidate_count": 1,
+      "deleted_count": 1,
+      "released_artifact_digests": 1,
+      "storage_run_id": "storage.prune.31cc5be1406d45c0"
+    },
+    "gc": {
+      "deleted_count": 1,
+      "freed_bytes": 1639,
+      "run_id": "storage.gc.16107620d4468f04"
+    },
+    "audit_prune": {
+      "candidate_count": 3,
+      "deleted_count": 3,
+      "oldest_sequence": 4,
+      "export_digest": "sha256:504f12ded9b034171876e7a7ffd25799f35295797ed19913e444f5f89106f57b",
+      "export_files": ["access-audit-*.ndjson", "access-audit-*.ndjson.sha256"]
+    }
+  },
+  "pending": [
+    "D4 temp/self-analysis/T3 policy finalization",
+    "real project state compact verification on target-canonical"
+  ]
+}

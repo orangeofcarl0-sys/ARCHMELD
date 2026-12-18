@@ -11,6 +11,7 @@ pub(crate) fn evaluate_numeric_tolerance(
     root: &Path,
     checker: Option<&str>,
     exit_code: Option<i32>,
+    persist_artifacts: bool,
 ) -> Outcome {
     if let Some(checker) = checker {
         if checker != NUMERIC_TOLERANCE_CHECKER {
@@ -138,11 +139,12 @@ pub(crate) fn evaluate_numeric_tolerance(
     } else {
         None
     };
-    let expected_artifact = match resolve_artifact(store, &expected_reference, root) {
-        Ok(artifact) => artifact,
-        Err(error) => return ("error".to_string(), json!({"reason": error}), vec![]),
-    };
-    let actual_artifact = match resolve_artifact(store, &actual_reference, root) {
+    let expected_artifact =
+        match resolve_artifact(store, &expected_reference, root, persist_artifacts) {
+            Ok(artifact) => artifact,
+            Err(error) => return ("error".to_string(), json!({"reason": error}), vec![]),
+        };
+    let actual_artifact = match resolve_artifact(store, &actual_reference, root, persist_artifacts) {
         Ok(artifact) => artifact,
         Err(error) => return ("error".to_string(), json!({"reason": error}), vec![]),
     };
@@ -533,6 +535,7 @@ mod numeric_mode_tests {
             root,
             Some(NUMERIC_TOLERANCE_CHECKER),
             Some(0),
+            true,
         )
     }
 
@@ -708,6 +711,7 @@ mod matlab_comparison_tests {
             root,
             Some(NUMERIC_TOLERANCE_CHECKER),
             Some(0),
+            true,
         )
     }
 

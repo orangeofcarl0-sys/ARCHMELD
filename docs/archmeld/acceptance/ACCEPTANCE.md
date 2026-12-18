@@ -84,5 +84,11 @@
 | AT078 | R078 | B021 | 大小写重命名及新建删除 |
 | AT079 | R079 | B015 | 异常输入资源限制 |
 | AT080 | R080 | B008 | 双模式默认行为 |
+| AT081 | R081 | B008 | CI 退出契约 |
+| AT082 | R082 | B006 | 表面效应清单与路由覆盖 |
+| AT083 | R083 | B006 | 逐工具目标内容声明 |
+| AT084 | R084 | B028 | 命名 principal 与读范围 |
+| AT085 | R085 | B021 | 审批与执行分离 |
+| AT086 | R086 | B028 | 持久化执行 grant |
 
 详见 [requirements.json](requirements.json) 和 [test-cases.json](test-cases.json)。发布门槛见 [RELEASE_GATES.md](../execution/RELEASE_GATES.md)。

@@ -17,10 +17,14 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 sha2 = "0.10"
+flate2 = "1"
 similar = "2"
 notify.workspace = true
 globset.workspace = true
 rusqlite = { version = "0.32", features = ["bundled"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [dev-dependencies]
 tempfile = "3"

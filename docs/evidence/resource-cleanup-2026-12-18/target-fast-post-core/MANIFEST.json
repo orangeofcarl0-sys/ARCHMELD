@@ -1,0 +1,645 @@
+{
+  "mode": "apply",
+  "generated_at_unix": 1797606840,
+  "temp_cutoff": "2026-12-01",
+  "deps": "keep-newest",
+  "target_root": "<path>",
+  "actions": [
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/adler2-22b3cf100044482b.d",
+      "bytes": 734
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/ahash-ce828a307c784be0.d",
+      "bytes": 2627
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/archmeld_core-b37c449191c0cb3c.d",
+      "bytes": 19814
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/bitflags-0e85384cf9d611d1.d",
+      "bytes": 464
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/cc-3e5d5bbde475056d.d",
+      "bytes": 6977
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/cfg_if-9878745fe00ddfe3.d",
+      "bytes": 454
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/crc32fast-9f8af25faa83e168.d",
+      "bytes": 2022
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/fastrand-41e0169bbd5296dd.d",
+      "bytes": 768
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/filetime-9e570b342dd7c90c.d",
+      "bytes": 765
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/getrandom-78adc06358efcccb.d",
+      "bytes": 1845
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/globset-00e6c6c601a352f1.d",
+      "bytes": 1803
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/hashbrown-50c629b48896aec3.d",
+      "bytes": 4736
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/hashlink-fb06f9f1fbf6e765.d",
+      "bytes": 1902
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/itoa-ec704214262ecf8b.d",
+      "bytes": 736
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libadler2-22b3cf100044482b.rmeta",
+      "bytes": 16045
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libahash-ce828a307c784be0.rlib",
+      "bytes": 136148
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libahash-ce828a307c784be0.rmeta",
+      "bytes": 123237
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libarchmeld_core-b37c449191c0cb3c.rlib",
+      "bytes": 33999134
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libarchmeld_core-b37c449191c0cb3c.rmeta",
+      "bytes": 6425071
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libbitflags-0e85384cf9d611d1.rmeta",
+      "bytes": 43815
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libc-28b99f2129d3a8cd.d",
+      "bytes": 2834
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libcc-3e5d5bbde475056d.rlib",
+      "bytes": 2182078
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libcc-3e5d5bbde475056d.rmeta",
+      "bytes": 507335
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libcfg_if-9878745fe00ddfe3.rmeta",
+      "bytes": 5483
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libcrc32fast-9f8af25faa83e168.rmeta",
+      "bytes": 43708
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libfastrand-41e0169bbd5296dd.rmeta",
+      "bytes": 60758
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libfiletime-9e570b342dd7c90c.rmeta",
+      "bytes": 30350
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libgetrandom-78adc06358efcccb.rlib",
+      "bytes": 62120
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libgetrandom-78adc06358efcccb.rmeta",
+      "bytes": 47162
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libglobset-00e6c6c601a352f1.rlib",
+      "bytes": 905504
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libglobset-00e6c6c601a352f1.rmeta",
+      "bytes": 221488
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libhashbrown-50c629b48896aec3.rlib",
+      "bytes": 1196938
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libhashbrown-50c629b48896aec3.rmeta",
+      "bytes": 1187146
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libhashlink-fb06f9f1fbf6e765.rlib",
+      "bytes": 452474
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libhashlink-fb06f9f1fbf6e765.rmeta",
+      "bytes": 451745
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libitoa-ec704214262ecf8b.rmeta",
+      "bytes": 49220
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/liblibc-28b99f2129d3a8cd.rmeta",
+      "bytes": 171005
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libmemchr-74af4d91061d9fc6.rmeta",
+      "bytes": 973769
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libnotify-6f1b0974795f69ad.rlib",
+      "bytes": 1750470
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libnotify-6f1b0974795f69ad.rmeta",
+      "bytes": 375453
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libregex_automata-74e577cba40d048e.rlib",
+      "bytes": 6422040
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libregex_automata-74e577cba40d048e.rmeta",
+      "bytes": 3274950
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libregex_syntax-36062c68f8024082.rlib",
+      "bytes": 6860950
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libregex_syntax-36062c68f8024082.rmeta",
+      "bytes": 4620867
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/librusqlite-ccc786e05b6687c2.rlib",
+      "bytes": 2237104
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/librusqlite-ccc786e05b6687c2.rmeta",
+      "bytes": 1559839
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libsame_file-83c628870be730e0.rlib",
+      "bytes": 64632
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libsame_file-83c628870be730e0.rmeta",
+      "bytes": 39097
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libserde-89a0e935aa7180a1.rlib",
+      "bytes": 891264
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libserde-89a0e935aa7180a1.rmeta",
+      "bytes": 829714
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libserde_core-c5658e17f97a9329.rlib",
+      "bytes": 4872094
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libserde_core-c5658e17f97a9329.rmeta",
+      "bytes": 4757776
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libserde_derive-e75f59bcabf4f01c.dll.a",
+      "bytes": 1974
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libserde_json-e060deff9bb3f3c4.rlib",
+      "bytes": 2068592
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libserde_json-e060deff9bb3f3c4.rmeta",
+      "bytes": 1425639
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libsmallvec-5517adda5e842ade.rlib",
+      "bytes": 215040
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libsmallvec-5517adda5e842ade.rmeta",
+      "bytes": 207289
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libsyn-31e4990b7b75d985.rlib",
+      "bytes": 8958314
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libsyn-31e4990b7b75d985.rmeta",
+      "bytes": 4227560
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libtempfile-25d83ce13a976d09.rlib",
+      "bytes": 506562
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libtempfile-25d83ce13a976d09.rmeta",
+      "bytes": 240550
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libthiserror-a514ad3fb9e2a53d.rlib",
+      "bytes": 25814
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libthiserror-a514ad3fb9e2a53d.rmeta",
+      "bytes": 25083
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libthiserror_impl-8dcca8c463e83f87.dll.a",
+      "bytes": 2002
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libuntrusted-83b068b77b303493.rmeta",
+      "bytes": 30381
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libwalkdir-868101069abf704b.rlib",
+      "bytes": 334874
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libwalkdir-868101069abf704b.rmeta",
+      "bytes": 101430
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libwinapi_util-523b887a712ca692.rlib",
+      "bytes": 154228
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libwinapi_util-523b887a712ca692.rmeta",
+      "bytes": 99640
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libwindows_link-f80ad0169152950f.rmeta",
+      "bytes": 4115
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libwindows_sys-10df870228546281.rlib",
+      "bytes": 5037726
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libwindows_sys-752902bfab78b9a3.rlib",
+      "bytes": 12254310
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libwindows_sys-10df870228546281.rmeta",
+      "bytes": 4448341
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libwindows_sys-752902bfab78b9a3.rmeta",
+      "bytes": 10137245
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libwindows_targets-c551b9080f74d2ed.rmeta",
+      "bytes": 2411
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libwindows_x86_64_gnu-495e58eb6885d85e.rmeta",
+      "bytes": 1350
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libzerocopy-21d34acf036d0bbc.rlib",
+      "bytes": 14449996
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libzerocopy-21d34acf036d0bbc.rmeta",
+      "bytes": 14316339
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/libzmij-eef48f572a9496e4.rmeta",
+      "bytes": 366987
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/memchr-74af4d91061d9fc6.d",
+      "bytes": 8679
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/notify-6f1b0974795f69ad.d",
+      "bytes": 2903
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/regex_automata-74e577cba40d048e.d",
+      "bytes": 26731
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/regex_syntax-36062c68f8024082.d",
+      "bytes": 14197
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/rusqlite-ccc786e05b6687c2.d",
+      "bytes": 10058
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/same_file-83c628870be730e0.d",
+      "bytes": 1039
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/serde-89a0e935aa7180a1.d",
+      "bytes": 2746
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/serde_core-c5658e17f97a9329.d",
+      "bytes": 8371
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/serde_derive-e75f59bcabf4f01c.d",
+      "bytes": 9329
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/serde_derive-e75f59bcabf4f01c.dll",
+      "bytes": 5860864
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/serde_json-e060deff9bb3f3c4.d",
+      "bytes": 6796
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/smallvec-5517adda5e842ade.d",
+      "bytes": 655
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/syn-31e4990b7b75d985.d",
+      "bytes": 19991
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/tempfile-25d83ce13a976d09.d",
+      "bytes": 4681
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/thiserror-a514ad3fb9e2a53d.d",
+      "bytes": 1464
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/thiserror_impl-8dcca8c463e83f87.d",
+      "bytes": 3285
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/thiserror_impl-8dcca8c463e83f87.dll",
+      "bytes": 4987904
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/untrusted-83b068b77b303493.d",
+      "bytes": 1357
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/walkdir-868101069abf704b.d",
+      "bytes": 1779
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/winapi_util-523b887a712ca692.d",
+      "bytes": 2284
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/windows_link-f80ad0169152950f.d",
+      "bytes": 797
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/windows_sys-10df870228546281.d",
+      "bytes": 5430
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/windows_sys-752902bfab78b9a3.d",
+      "bytes": 12396
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/windows_targets-c551b9080f74d2ed.d",
+      "bytes": 502
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/windows_x86_64_gnu-495e58eb6885d85e.d",
+      "bytes": 517
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/zerocopy-21d34acf036d0bbc.d",
+      "bytes": 114272
+    },
+    {
+      "kind": "file",
+      "path": "<path>",
+      "label": "deps/zmij-eef48f572a9496e4.d",
+      "bytes": 1028
+    }
+  ]
+}

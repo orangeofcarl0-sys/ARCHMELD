@@ -1,0 +1,80 @@
+{
+  "mode": "apply",
+  "actions": 19546,
+  "bytes": 152705475114,
+  "by_group": {
+    "temp": 25257320315,
+    "target": 34290830595,
+    "target-linux": 3069920304,
+    "deps": 80685034892,
+    "build": 7458886069,
+    "_dl": 569712708,
+    "sccache": 989884609,
+    "dist": 383885622
+  }
+}
+deleted 500/19546 (1520 MB)
+deleted 1000/19546 (2105 MB)
+deleted 1500/19546 (3463 MB)
+deleted 2000/19546 (4178 MB)
+deleted 2500/19546 (4865 MB)
+deleted 3000/19546 (5870 MB)
+deleted 3500/19546 (6261 MB)
+deleted 4000/19546 (6890 MB)
+deleted 4500/19546 (7445 MB)
+deleted 5000/19546 (8294 MB)
+deleted 5500/19546 (8515 MB)
+deleted 6000/19546 (17074 MB)
+deleted 6500/19546 (19875 MB)
+deleted 7000/19546 (61988 MB)
+deleted 7500/19546 (69187 MB)
+deleted 8000/19546 (72712 MB)
+deleted 8500/19546 (85048 MB)
+deleted 9000/19546 (89690 MB)
+deleted 9500/19546 (98745 MB)
+deleted 10000/19546 (102569 MB)
+deleted 10500/19546 (103263 MB)
+deleted 11000/19546 (104678 MB)
+deleted 11500/19546 (105090 MB)
+deleted 12000/19546 (105571 MB)
+deleted 12500/19546 (108319 MB)
+deleted 13000/19546 (109096 MB)
+deleted 13500/19546 (110151 MB)
+deleted 14000/19546 (110758 MB)
+deleted 14500/19546 (111686 MB)
+deleted 15000/19546 (112351 MB)
+deleted 15500/19546 (114060 MB)
+deleted 16000/19546 (118334 MB)
+deleted 16500/19546 (124644 MB)
+deleted 17000/19546 (131518 MB)
+deleted 17500/19546 (135505 MB)
+deleted 18000/19546 (136594 MB)
+deleted 18500/19546 (137881 MB)
+deleted 19000/19546 (139849 MB)
+deleted 19500/19546 (142434 MB)
+{
+  "schema_version": "1.0",
+  "recorded_at": "2026-12-10T03:18:46Z",
+  "mode": "apply",
+  "temp_cutoff": "2026-12-01",
+  "deps": "keep-newest",
+  "planned": {
+    "actions": 19546,
+    "bytes": 152705475114,
+    "by_group": {
+      "temp": 25257320315,
+      "target": 34290830595,
+      "target-linux": 3069920304,
+      "deps": 80685034892,
+      "build": 7458886069,
+      "_dl": 569712708,
+      "sccache": 989884609,
+      "dist": 383885622
+    }
+  },
+  "deleted_bytes": 152705475114,
+  "deleted_gib": 142.22,
+  "free_before_gib": 49.47,
+  "free_after_gib": 187.58,
+  "errors": []
+}

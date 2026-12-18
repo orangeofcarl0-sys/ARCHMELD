@@ -309,7 +309,7 @@ pub(crate) fn evaluate_invariant(
             )
         }
     };
-    let artifact = match resolve_artifact(store, &artifact_reference, root) {
+    let artifact = match resolve_artifact(store, &artifact_reference, root, true) {
         Ok(artifact) => artifact,
         Err(error) => return ("error".to_string(), json!({"reason": error}), vec![]),
     };

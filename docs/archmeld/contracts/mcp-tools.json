@@ -1,7 +1,7 @@
 {
-  "contract_version": "1.0",
+  "contract_version": "1.2",
   "status": "partially_implemented",
-  "transport": "stdio via official SDK; negotiate supported MCP protocol",
+  "transport": "stdio dual-era: legacy initialize (2024-11-05, 2025-06-18) and modern 2026-07-28 per-request _meta; server/discover is implemented",
   "tools": [
     {
       "name": "archmeld_inspect",
@@ -23,18 +23,59 @@
               "report",
               "job",
               "claim",
-              "map_entry"
+              "map_entry",
+              "investigation"
             ]
           },
           "id": {
             "type": "string"
+          },
+          "project_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "detail": {
+            "type": "string",
+            "enum": [
+              "summary",
+              "full"
+            ],
+            "default": "summary"
+          },
+          "max_items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "default": 50
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 1024,
+            "maximum": 1048576,
+            "default": 65536
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000,
+            "default": 500
           }
         },
         "required": [
           "kind",
           "id"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 160,
+            "pattern": "^[A-Za-z][A-Za-z0-9_.:-]+$"
+          }
+        }
       },
       "annotations": {
         "readOnlyHint": true,
@@ -56,6 +97,7 @@
         "getJob",
         "getClaim"
       ],
+      "x-returns-target-content": true,
       "x-authority": "same core checks as HTTP; hints are not authorization"
     },
     {
@@ -281,6 +323,7 @@
       "x-operations": [
         "query"
       ],
+      "x-returns-target-content": true,
       "x-authority": "same core checks as HTTP; hints are not authorization"
     },
     {
@@ -323,6 +366,16 @@
                 "type": "null"
               }
             ]
+          },
+          "non_goals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "changeset_id": {
+            "$ref": "#/$defs/Id"
           }
         },
         "required": [
@@ -351,11 +404,12 @@
       "x-operations": [
         "createContext"
       ],
+      "x-returns-target-content": true,
       "x-authority": "same core checks as HTTP; hints are not authorization"
     },
     {
       "name": "archmeld_source",
-      "description": "Use when you need the exact bytes of an entity anchor from the snapshot. Never reads an arbitrary filesystem path.",
+      "description": "Use when you need exact snapshot bytes. Pass entity_id for an entity anchor, or path (snapshot-relative) with line/context_lines for a file window. Never reads an arbitrary filesystem path.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -377,12 +431,25 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1048576,
-            "default": 200000
+            "default": 16000
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "context_lines": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200,
+            "default": 3
           }
         },
-        "required": [
-          "entity_id"
-        ],
+        "required": [],
         "additionalProperties": false,
         "$defs": {
           "Digest": {
@@ -395,7 +462,19 @@
             "maxLength": 160,
             "pattern": "^[A-Za-z][A-Za-z0-9_.:-]+$"
           }
-        }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "entity_id"
+            ]
+          },
+          {
+            "required": [
+              "path"
+            ]
+          }
+        ]
       },
       "annotations": {
         "readOnlyHint": true,
@@ -404,8 +483,10 @@
         "openWorldHint": false
       },
       "x-operations": [
-        "readSource"
+        "readSource",
+        "readSourceFile"
       ],
+      "x-returns-target-content": true,
       "x-authority": "same core checks as HTTP; hints are not authorization"
     },
     {
@@ -467,6 +548,7 @@
       "x-operations": [
         "startAnalysis"
       ],
+      "x-returns-target-content": false,
       "x-authority": "same core checks as HTTP; hints are not authorization"
     },
     {
@@ -934,6 +1016,7 @@
         "proposeArchitecture",
         "proposeClaim"
       ],
+      "x-returns-target-content": true,
       "x-authority": "same core checks as HTTP; hints are not authorization"
     },
     {
@@ -1444,6 +1527,7 @@
         "proposePlan",
         "proposeContract"
       ],
+      "x-returns-target-content": true,
       "x-authority": "same core checks as HTTP; hints are not authorization"
     },
     {
@@ -1615,6 +1699,7 @@
       "x-operations": [
         "proposeChange"
       ],
+      "x-returns-target-content": true,
       "x-authority": "same core checks as HTTP; hints are not authorization"
     },
     {
@@ -1684,6 +1769,7 @@
         "applyChange",
         "recoverChange"
       ],
+      "x-returns-target-content": true,
       "x-authority": "same core checks as HTTP; hints are not authorization"
     },
     {
@@ -1984,6 +2070,7 @@
         "proposeScenario",
         "runScenario"
       ],
+      "x-returns-target-content": true,
       "x-authority": "same core checks as HTTP; hints are not authorization"
     },
     {
@@ -2061,6 +2148,7 @@
       "x-operations": [
         "startVerification"
       ],
+      "x-returns-target-content": true,
       "x-authority": "same core checks as HTTP; hints are not authorization"
     },
     {
@@ -2149,6 +2237,7 @@
       "x-operations": [
         "importTrace"
       ],
+      "x-returns-target-content": true,
       "x-authority": "same core checks as HTTP; hints are not authorization"
     },
     {
@@ -2219,6 +2308,7 @@
       "x-operations": [
         "createReport"
       ],
+      "x-returns-target-content": true,
       "x-authority": "same core checks as HTTP; hints are not authorization"
     },
     {
@@ -2278,6 +2368,7 @@
       "x-operations": [
         "cancelJob"
       ],
+      "x-returns-target-content": false,
       "x-authority": "same core checks as HTTP; hints are not authorization"
     },
     {
@@ -2305,10 +2396,27 @@
           "cursor": {
             "type": "string",
             "description": "Opaque page cursor from a previous summary response."
+          },
+          "project_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "include_ops": {
+            "type": "boolean",
+            "default": false
+          },
+          "after_sequence": {
+            "type": "string"
           }
         },
         "required": [],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 160
+          }
+        }
       },
       "annotations": {
         "readOnlyHint": true,
@@ -2319,6 +2427,7 @@
       "x-operations": [
         "status"
       ],
+      "x-returns-target-content": true,
       "x-authority": "same core checks as HTTP; hints are not authorization"
     },
     {
@@ -2353,6 +2462,30 @@
               "human"
             ],
             "default": "agent"
+          },
+          "max_findings": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 20
+          },
+          "max_context": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 10
+          },
+          "max_gaps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 10
+          },
+          "max_relation_items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 10
           }
         },
         "required": [],
@@ -2368,6 +2501,7 @@
         "status",
         "reviewWorkspaceDiff"
       ],
+      "x-returns-target-content": true,
       "x-authority": "read-only composition of status and static workspace review; the workspace root comes only from the registered project"
     },
     {
@@ -2405,6 +2539,34 @@
             "maximum": 5000,
             "default": 500,
             "description": "Maximum file records per page."
+          },
+          "project_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "candidate_snapshot_id": {
+            "$ref": "#/$defs/Digest"
+          },
+          "changeset_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "report_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "list_reports": {
+            "type": "boolean",
+            "default": false
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 1024,
+            "maximum": 1048576,
+            "default": 65536
+          },
+          "max_items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "default": 20
           }
         },
         "required": [],
@@ -2413,6 +2575,12 @@
           "Digest": {
             "type": "string",
             "pattern": "^sha256:[a-f0-9]{64}$"
+          },
+          "Id": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 160,
+            "pattern": "^[A-Za-z][A-Za-z0-9_.:-]+$"
           }
         }
       },
@@ -2423,9 +2591,93 @@
         "openWorldHint": false
       },
       "x-operations": [
-        "reviewWorkspaceDiff"
+        "reviewWorkspaceDiff",
+        "changesetDiff",
+        "getReviewReport",
+        "listReviewReports",
+        "compareSnapshots"
       ],
+      "x-returns-target-content": true,
       "x-authority": "same core checks as HTTP; the workspace root comes only from the registered project, never a caller path"
+    },
+    {
+      "name": "archmeld_check",
+      "description": "Use when you need read-only rule evaluation. kind=architecture runs blueprint rules; kind=architecture_diff compares a to-be target with a stored architecture; kind=map checks the committed cognition map. No source mutation and no writes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "architecture",
+              "architecture_diff",
+              "map"
+            ]
+          },
+          "project_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "architecture_id": {
+            "$ref": "#/$defs/Id"
+          },
+          "id": {
+            "$ref": "#/$defs/Id"
+          },
+          "rule_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "target": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "Id": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 160,
+            "pattern": "^[A-Za-z][A-Za-z0-9_.:-]+$"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "x-operations": [
+        "checkArchitecture",
+        "checkArchitectureDiff",
+        "checkMap"
+      ],
+      "x-returns-target-content": true,
+      "x-authority": "read-only rule evaluation; the workspace comes only from the registered project"
+    },
+    {
+      "name": "archmeld_capabilities",
+      "description": "Report the tools and operations this process can actually execute, and distinguish external-grant requirements from unimplemented declarations. Read-only; grants nothing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "x-operations": [],
+      "x-returns-target-content": false,
+      "x-authority": "reports the implemented surface; grants nothing"
     }
   ],
   "output_policy": "structured result of mapped operation plus a bounded text summary; tool errors reflect Error; no raw secrets or huge artifacts",
@@ -2440,7 +2692,8 @@
       "archmeld_status",
       "archmeld_review",
       "archmeld_brief",
-      "archmeld_capabilities"
+      "archmeld_capabilities",
+      "archmeld_check"
     ],
     "implemented_inspect_kinds": [
       "project",
@@ -2453,7 +2706,9 @@
       "verification",
       "claim",
       "job",
-      "map_entry"
+      "map_entry",
+      "investigation",
+      "runtime_run"
     ],
     "requires_grant_tools": [
       "archmeld_analyze",
@@ -2468,11 +2723,10 @@
       "archmeld_cancel"
     ],
     "not_implemented_inspect_kinds": [
-      "runtime_run",
       "report"
     ],
     "approval_exposed": false,
     "tools_list_source": "implemented handler registry; this declaration does not make a tool callable",
-    "note": "Write operations exist in the core/HTTP surface but require an external grant; the stdio bridge cannot self-approve and does not advertise them as callable."
+    "note": "Read tools are served by the stdio bridge; write operations exist in the core/HTTP/CLI surfaces but require an external grant. archmeld_analyze (startAnalysis) has no implementation anywhere."
   }
 }

@@ -16,8 +16,8 @@ const PROJECT: &str = "project.query.filters";
 const RUN: &str = "run.query.filters";
 
 struct Fixture {
-    _dir: tempfile::TempDir,
     store: Store,
+    _dir: tempfile::TempDir,
     snapshot: String,
     config: String,
     root: std::path::PathBuf,

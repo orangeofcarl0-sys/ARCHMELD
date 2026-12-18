@@ -510,6 +510,29 @@ fn scenario_cli_runs_a_snapshot_copy_and_refuses_unpinned_containers() {
     let root = fixture._dir.path().join("repo");
     fs::write(root.join("app.py"), "print('live')\n").unwrap();
     let workspace = root.canonicalize().unwrap();
+    let issued = run_cli(&[
+        "grant".into(),
+        "issue".into(),
+        "--state".into(),
+        fixture.state.display().to_string(),
+        "--project".into(),
+        "project.cli.trace".into(),
+        "--kind".into(),
+        "scenario".into(),
+        "--workspace".into(),
+        root.canonicalize().unwrap().display().to_string(),
+        "--snapshot".into(),
+        fixture.snapshot_id.clone(),
+        "--reason".into(),
+        "cli sandbox test".into(),
+        "--grant-id".into(),
+        "grant.cli.sandbox".into(),
+    ]);
+    assert!(
+        issued.status.success(),
+        "grant issue stderr: {}",
+        String::from_utf8_lossy(&issued.stderr)
+    );
     let script = "import pathlib; text = pathlib.Path('app.py').read_text(); assert text.startswith('def queue():') and 'return 1' in text; print('cli-sandbox-ok')";
     let output = run_cli(&[
         "scenario".into(),
@@ -523,8 +546,6 @@ fn scenario_cli_runs_a_snapshot_copy_and_refuses_unpinned_containers() {
         workspace.display().to_string(),
         "--grant-id".into(),
         "grant.cli.sandbox".into(),
-        "--reason".into(),
-        "cli sandbox test".into(),
         "--run-id".into(),
         "run.cli.scenario.sandbox".into(),
         "--sandbox-mode".into(),
@@ -586,9 +607,7 @@ fn scenario_cli_runs_a_snapshot_copy_and_refuses_unpinned_containers() {
         "--workspace".into(),
         workspace.display().to_string(),
         "--grant-id".into(),
-        "grant.cli.container".into(),
-        "--reason".into(),
-        "cli container refusal".into(),
+        "grant.cli.sandbox".into(),
         "--run-id".into(),
         "run.cli.scenario.container".into(),
         "--sandbox-mode".into(),
@@ -661,6 +680,21 @@ fn numeric_check_cli_exposes_statistical_ulp_and_dimension_modes() {
     fs::create_dir_all(&root).unwrap();
     fs::write(root.join("a.csv"), "value\n1\n2\n3\n").unwrap();
     fs::write(root.join("b.csv"), "value\n1\n2\n3\n").unwrap();
+    let cas_files = || {
+        fs::read_dir(fixture.state.join("objects").join("sha256"))
+            .map(|prefixes| {
+                prefixes
+                    .filter_map(Result::ok)
+                    .map(|prefix| {
+                        fs::read_dir(prefix.path())
+                            .map(|files| files.filter_map(Result::ok).count())
+                            .unwrap_or(0)
+                    })
+                    .sum::<usize>()
+            })
+            .unwrap_or(0)
+    };
+    let cas_before = cas_files();
     let predicate = |name: &str, body: Value| {
         let path = root.join(name);
         fs::write(&path, serde_json::to_vec(&body).unwrap()).unwrap();
@@ -743,4 +777,9 @@ fn numeric_check_cli_exposes_statistical_ulp_and_dimension_modes() {
     assert!(output.status.success());
     let value: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(value["result"]["state"], "unsupported");
+    assert_eq!(
+        cas_files(),
+        cas_before,
+        "numeric-check is read-only and must not persist predicate artifacts to the CAS"
+    );
 }

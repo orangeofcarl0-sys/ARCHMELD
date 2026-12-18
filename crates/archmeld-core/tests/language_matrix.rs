@@ -47,7 +47,8 @@ fn fixture_root(language: &str) -> PathBuf {
 }
 
 fn run(cwd: &Path, argv: Vec<String>, env: &[(String, String)]) -> Value {
-    let capture = run_command_capture(&argv, cwd, env, Duration::from_secs(120), None)
+    let env = support::with_dotnet_path_guard(env);
+    let capture = run_command_capture(&argv, cwd, &env, Duration::from_secs(120), None)
         .unwrap_or_else(|error| panic!("command {argv:?} failed to start: {error}"));
     json!({
         "argv": argv,
@@ -84,7 +85,8 @@ fn evidence_verified(result: &Value) -> bool {
 
 fn tool_version(argv: Vec<String>) -> Value {
     let cwd = std::env::current_dir().unwrap();
-    let capture = run_command_capture(&argv, &cwd, &[], Duration::from_secs(30), None).ok();
+    let env = vec![support::dotnet_path_guard()];
+    let capture = run_command_capture(&argv, &cwd, &env, Duration::from_secs(30), None).ok();
     match capture {
         Some(capture) => json!({
             "argv": argv,
@@ -346,7 +348,7 @@ fn seven_language_groups_build_and_execute_real_fixtures() {
     }
     csharp_env.push(("DOTNET_CLI_TELEMETRY_OPTOUT".to_string(), "1".to_string()));
     csharp_env.push(("DOTNET_NOLOGO".to_string(), "1".to_string()));
-    csharp_env.push(("DOTNET_CLI_HOME".to_string(), csharp.to_string_lossy().to_string()));
+    csharp_env.extend(support::dotnet_cli_env(&csharp));
     csharp_env.push(("PROCESSOR_ARCHITECTURE".to_string(), "AMD64".to_string()));
     csharp_env.push(("COMPUTERNAME".to_string(), "LOCALHOST".to_string()));
     for key in ["ProgramFiles", "ProgramFiles(x86)"] {

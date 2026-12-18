@@ -115,45 +115,23 @@ pub fn export_report(store: &mut Store, raw: &Value) -> Result<Value> {
         .cloned()
         .collect();
 
-    let claims = latest_payloads(
-        store,
-        "SELECT payload_json FROM claims WHERE project_id=?1 AND revision=(
-             SELECT MAX(revision) FROM claims c2
-             WHERE c2.project_id=claims.project_id AND c2.claim_id=claims.claim_id)
-         ORDER BY claim_id",
+    let claims = store.latest_revision_rows(
         &request.project_id,
+        crate::store::RevisionTable::Claims,
     )?;
-    let architectures = latest_payloads(
-        store,
-        "SELECT payload_json FROM architectures WHERE project_id=?1 AND revision=(
-             SELECT MAX(revision) FROM architectures a2
-             WHERE a2.project_id=architectures.project_id AND a2.architecture_id=architectures.architecture_id)
-         ORDER BY architecture_id",
+    let architectures = store.latest_revision_rows(
         &request.project_id,
+        crate::store::RevisionTable::Architectures,
     )?;
-    let plans = latest_payloads(
-        store,
-        "SELECT payload_json FROM plans WHERE project_id=?1 AND revision=(
-             SELECT MAX(revision) FROM plans p2
-             WHERE p2.project_id=plans.project_id AND p2.plan_id=plans.plan_id)
-         ORDER BY plan_id",
+    let plans =
+        store.latest_revision_rows(&request.project_id, crate::store::RevisionTable::Plans)?;
+    let changesets = store.latest_revision_rows(
         &request.project_id,
+        crate::store::RevisionTable::Changesets,
     )?;
-    let changesets = latest_payloads(
-        store,
-        "SELECT payload_json FROM changesets WHERE project_id=?1 AND revision=(
-             SELECT MAX(revision) FROM changesets c2
-             WHERE c2.project_id=changesets.project_id AND c2.changeset_id=changesets.changeset_id)
-         ORDER BY changeset_id",
+    let contracts = store.latest_revision_rows(
         &request.project_id,
-    )?;
-    let contracts = latest_payloads(
-        store,
-        "SELECT payload_json FROM behavior_contracts WHERE project_id=?1 AND revision=(
-             SELECT MAX(revision) FROM behavior_contracts b2
-             WHERE b2.project_id=behavior_contracts.project_id AND b2.contract_id=behavior_contracts.contract_id)
-         ORDER BY contract_id",
-        &request.project_id,
+        crate::store::RevisionTable::BehaviorContracts,
     )?;
     let evidence_index = evidence_index(store, &request.project_id, &request.snapshot_id)?;
     let verifications = verification_summaries(store, &request.project_id)?;
@@ -344,6 +322,7 @@ pub fn export_report(store: &mut Store, raw: &Value) -> Result<Value> {
     let mut extras = source.files;
     extras.extend(traces.files);
     write_bundle(
+        store,
         &output_dir,
         &report,
         &model,
@@ -514,42 +493,22 @@ fn trace_extension(media_type: &str) -> &'static str {
     match media_type {
         "application/vnd.tracy" => ".tracy",
         "application/json" => ".json",
+        "application/gzip" => ".json.gz",
         "application/x-perfetto" => ".pftrace",
         _ => ".bin",
     }
 }
 
-fn latest_payloads(store: &Store, sql: &str, project_id: &str) -> Result<Vec<Value>> {
-    let mut statement = store.conn.prepare(sql)?;
-    let rows = statement.query_map((project_id,), |row| row.get::<_, String>(0))?;
-    let mut values = Vec::new();
-    for row in rows {
-        let payload: Value = serde_json::from_str(&row?)
-            .map_err(|err| CoreError::Storage(format!("report payload corrupt: {err}")))?;
-        values.push(payload);
-    }
-    Ok(values)
-}
-
 fn evidence_index(store: &Store, project_id: &str, snapshot_id: &str) -> Result<Vec<Value>> {
-    let mut statement = store.conn.prepare(
-        "SELECT payload_json,artifact_digest FROM evidence
-         WHERE project_id=?1 AND snapshot_id=?2 ORDER BY evidence_id",
-    )?;
-    let rows = statement.query_map((project_id, snapshot_id), |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-    })?;
     let mut entries = Vec::new();
-    for row in rows {
-        let (payload, artifact_digest) = row?;
-        let payload: Value = serde_json::from_str(&payload)
-            .map_err(|err| CoreError::Storage(format!("evidence payload corrupt: {err}")))?;
+    for payload in store.evidence_payloads(project_id, snapshot_id)? {
+        let artifact_digest = payload["artifact_digest"].as_str().unwrap_or("").to_string();
         entries.push(json!({
             "id": payload["id"],
             "kind": payload["kind"],
             "producer": payload["producer"],
             "artifact_digest": artifact_digest,
-            "artifact_available": store.blob_exists(&artifact_digest)?,
+            "artifact_available": !artifact_digest.is_empty() && store.blob_exists(&artifact_digest)?,
             "source_anchor": payload["source_anchor"],
             "coverage": payload["coverage"],
             "freshness": payload["freshness"],
@@ -1060,7 +1019,21 @@ fn render_html(report: &Value) -> Result<String> {
     Ok(html)
 }
 
+struct TempDirGuard {
+    path: PathBuf,
+    armed: bool,
+}
+
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        if self.armed {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+}
+
 fn write_bundle(
+    store: &mut Store,
     output_dir: &Path,
     report: &Value,
     model: &Value,
@@ -1090,7 +1063,21 @@ fn write_bundle(
     if tmp.exists() {
         fs::remove_dir_all(&tmp)?;
     }
+    let mut temp_guard = TempDirGuard {
+        path: tmp.clone(),
+        armed: true,
+    };
     fs::create_dir_all(tmp.join("evidence"))?;
+    let expires_at = Some(crate::store::default_retained_expiry(crate::store::now_unix()));
+    store.register_working_copy(&crate::store::WorkingCopySpec {
+        kind: "report_staging",
+        project_id: Some(&request.project_id),
+        owner_type: "report",
+        owner_id: &request.snapshot_id,
+        path: &tmp,
+        expires_at,
+        reason: Some("report bundle staging"),
+    })?;
     let mut files: Vec<(String, Vec<u8>, String, &'static str, Option<String>, Option<String>)> = vec![
         (
             "report.html".to_string(),
@@ -1217,6 +1204,8 @@ fn write_bundle(
     fs::write(tmp.join("manifest.json"), &manifest_bytes)?;
     verify_bundle(&tmp, &manifest)?;
     fs::rename(&tmp, output_dir)?;
+    temp_guard.armed = false;
+    let _ = store.settle_working_copy("report_staging", &tmp, false, None, None);
     let report_id = format!(
         "report.{}",
         &hash::digest_bytes(format!("{}:{}:{}", request.project_id, request.snapshot_id, bundle_digest).as_bytes())

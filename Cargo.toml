@@ -151,11 +151,12 @@ codegen-units = 1
 [profile.dev.package.librocksdb-sys]
 debug = false
 
-# ARCHMELD: test binaries do not need full variable/type debuginfo. Line tables
-# keep file/line backtraces while cutting the size and link time of the 100+
-# integration-test executables. `dev` builds keep their full debuginfo.
+# ARCHMELD: test binaries do not carry debuginfo by default. Debuginfo was
+# about half of each 57 MB integration-test executable and is the largest
+# single lever on target size. `dev` builds keep full debuginfo; use
+# `CARGO_PROFILE_TEST_DEBUG=2` for a one-off debug run.
 [profile.test]
-debug = 1
+debug = 0
 
 [profile.test.package.librocksdb-sys]
 debug = false

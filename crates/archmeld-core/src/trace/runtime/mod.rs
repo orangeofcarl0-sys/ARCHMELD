@@ -181,7 +181,9 @@ impl MetricReport {
     }
 }
 
+mod chunks;
 mod import;
+mod manifest;
 mod timeline;
 mod causal;
 mod metrics;

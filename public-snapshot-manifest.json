@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
   "generated_by": "tooling/public_snapshot.py export",
-  "recorded_at": "2026-11-27",
+  "recorded_at": "2026-12-19",
   "ref": "HEAD",
-  "file_count": 1902,
+  "file_count": 2162,
   "skipped": [
     "adapters/languages/fixtures/csharp/bin/Debug/net8.0/LangPack.deps.json",
     "adapters/languages/fixtures/csharp/bin/Debug/net8.0/LangPack.dll",
@@ -46,6 +46,7 @@
     "docs/release-evidence/PUBLIC-SNAPSHOT-2026-11-02.json",
     "docs/release-evidence/PUBLIC-SNAPSHOT-2026-11-24.json",
     "docs/release-evidence/PUBLIC-SNAPSHOT-2026-11-25.json",
+    "docs/release-evidence/PUBLIC-SNAPSHOT-2026-11-28.json",
     "upstream-probes/real-export/network-2.trace",
     "upstream-probes/real-export/network.trace"
   ],
@@ -80,7 +81,7 @@
     },
     {
       "path": ".gitignore",
-      "sha256": "4b088fe5d848a677508b81e3e0e485c4f839f2dfaf6bd014dfd92cc478afeb21"
+      "sha256": "80c977e49c229e480d95e01afe09b1b3cd3b7478aa485f2f794d6b51a8134bb7"
     },
     {
       "path": "adapters/languages/evidence/c-cpp.json",
@@ -376,7 +377,7 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "3702aab247c3bc102559ad715bedc2d10bbf12664d09ec8ecfc095b20c96eb36"
+      "sha256": "a65e6ba93964309a33bae2fd0be83dadae1cbbb4c6133afb746337fb5743e97f"
     },
     {
       "path": "archmeld-vscode/media/cytoscape.min.js",
@@ -480,7 +481,7 @@
     },
     {
       "path": "baseline/commands.ndjson",
-      "sha256": "ff0e5331a6142d3d40343936bd9b840e39acceb5dd4aafefd300e568e410aff2"
+      "sha256": "f797e4b0f5ee89c393592b3f54fbede4e14946532500ec616d6391504092ac6b"
     },
     {
       "path": "baseline/environment.json",
@@ -512,19 +513,31 @@
     },
     {
       "path": "Cargo.lock",
-      "sha256": "9f5c896756cb0cb2e2e6e82bed6ab542154b3b5ffb8922fba362c72db0b6b5c8"
+      "sha256": "b641b2e8c392b2fb9363ac53f104f28f5bd01032bb08468c2c6c0a6e8c84b4ce"
     },
     {
       "path": "Cargo.toml",
-      "sha256": "fff620e0c5d17dd49385a3cf032b97b1e0d3e92a68d28f243d82ca3882fe952d"
+      "sha256": "8b690d7ecc836517f2e0ad88fbc709c099497fc38171f59b390010fcd9393c18"
     },
     {
       "path": "CHANGELOG.md",
       "sha256": "af677df77cc8d005a6985b29bdf7baf230a0a11784e2f9b440665b5695ec8852"
     },
     {
+      "path": "contracts/archmeld/architecture-rule-exceptions.patch.json",
+      "sha256": "112878af9ffa8437ffe3c756bb90506dbf1c752ffb0150c46f172d1ea32d9c28"
+    },
+    {
       "path": "contracts/archmeld/architecture-rule-parameters.patch.json",
       "sha256": "561baa9f2bb90624054cd4fe17e05e001eb323d97abd49b481840245e0c7e180"
+    },
+    {
+      "path": "contracts/archmeld/human-evidence.patch.json",
+      "sha256": "063aadb5164576f4d37f5fc76d27cfe6e06eedd201455255390fea3826868fac"
+    },
+    {
+      "path": "contracts/archmeld/mcp-brief-budget.patch.json",
+      "sha256": "26300ca631550d3ba55a73ab7de46f73d962ea9476c259de743f0b100ae21ae2"
     },
     {
       "path": "contracts/archmeld/numeric-comparison-modes.patch.json",
@@ -595,12 +608,28 @@
       "sha256": "f207d079a7c4e972f79ce453f8ed4177543f50c149f2e9c9266ca57318d47b41"
     },
     {
+      "path": "contracts/archmeld/review-freeze.patch.json",
+      "sha256": "c2735a186f17aec8c873c2f68d475c60a5d9d10ac69387ad32e1219e28d4958c"
+    },
+    {
+      "path": "contracts/archmeld/review-provenance.patch.json",
+      "sha256": "dee67f309c82b0251b9014b35e8abb50abb3a9489d7c32d9e116aceeb41a2935"
+    },
+    {
+      "path": "contracts/archmeld/review-reports.patch.json",
+      "sha256": "8ccd159b9674ca81e6b0bed8abc20343bcd61b7eca6fae14509858295a9a217b"
+    },
+    {
+      "path": "contracts/archmeld/review-structural-diff.patch.json",
+      "sha256": "ff47aba83f6f869a72f9a861423c9c23e27ad6d40965546eee2c5a06e5d58b8f"
+    },
+    {
       "path": "contracts/archmeld/state-machine-b020-b021.patch.json",
       "sha256": "3c2758e94101614b826e5587211a61e6756c7bb97bf29f6247d978e5e9565a67"
     },
     {
       "path": "contracts/upstreams/archmeld-export-v1.md",
-      "sha256": "f057c279ccf7d4465e92980c95075457a9f4be11053f121150313c6b56e3bc3f"
+      "sha256": "38d3e5ca499a2e71b366c9d56a8881cfb1b2475a05b90a45f58fc87fe64a5fab"
     },
     {
       "path": "crates/archmeld-api/build.rs",
@@ -611,44 +640,164 @@
       "sha256": "8b46b3d62b4f0490934599f9663cd5fd9f07d2356236bf16d751de3f6af2a3b5"
     },
     {
+      "path": "crates/archmeld-api/src/authority.rs",
+      "sha256": "cf31225dfc84a7dfe0fb1530f094569f011e1d020b22ee1eb9f63d2dc54bbb5f"
+    },
+    {
       "path": "crates/archmeld-api/src/cli.rs",
-      "sha256": "a8d9999cb7219d7fdc1f72a38be18d0d3f8c25c0ea5deaf9e2f985d416fadf19"
+      "sha256": "d9c155894e11f4cf13d592c6635d2e6e1c23bee6c39aa310d39ce93236808dbb"
+    },
+    {
+      "path": "crates/archmeld-api/src/commands/admin.rs",
+      "sha256": "4c40148e54b731a0dc58da3c0d992f9e5eb41e26157d3f9fa1521d95766ce0ec"
+    },
+    {
+      "path": "crates/archmeld-api/src/commands/backup.rs",
+      "sha256": "cfc37f22199542e585cd2c3f5bb690f23e807ab94fa0464ae734f5cea95cc804"
+    },
+    {
+      "path": "crates/archmeld-api/src/commands/brief.rs",
+      "sha256": "2f0f3483b1067d2a2c508b2be068c741893435b3a37d0c6c7a3e1f2a1cbf11d1"
+    },
+    {
+      "path": "crates/archmeld-api/src/commands/common.rs",
+      "sha256": "c95de2760385431bbdfcc482aae0516e45a4fe7aae8c492f8c99d82217f30b06"
+    },
+    {
+      "path": "crates/archmeld-api/src/commands/evidence.rs",
+      "sha256": "746976120ec5346d348639608513e391f06ee7571b8a1478e118a862575633c6"
+    },
+    {
+      "path": "crates/archmeld-api/src/commands/grants.rs",
+      "sha256": "874a115bcfb5350c0af2d5ff62436f8ca2e1e7e0f8f416a1e46993b26bc21835"
+    },
+    {
+      "path": "crates/archmeld-api/src/commands/index.rs",
+      "sha256": "fcf00febb0392c143b4240923f678ed526b7496ed10914a1014846e1ee67960b"
+    },
+    {
+      "path": "crates/archmeld-api/src/commands/index_tests.rs",
+      "sha256": "3aceaa646765e76c877840257e55b4a97e8e38a05a34facf5cd6e12757c712a8"
+    },
+    {
+      "path": "crates/archmeld-api/src/commands/init.rs",
+      "sha256": "422e59016a90853d7c87fb2ceaa3ccc7c08c122fad205c7134088bfd59b53745"
+    },
+    {
+      "path": "crates/archmeld-api/src/commands/mod.rs",
+      "sha256": "e6f327c81428494acafea776898ca51f122e1d5e12de1b43d9a87693ec348950"
+    },
+    {
+      "path": "crates/archmeld-api/src/commands/report.rs",
+      "sha256": "848f12105da7072b7f1abb94c7ef429dd1891f7e1df9092a942c9463b74807be"
+    },
+    {
+      "path": "crates/archmeld-api/src/commands/review.rs",
+      "sha256": "96d0aeb2615bc6e4c9037164482aaa8e290ef3fb62719712af7daea0c1fd6bfe"
+    },
+    {
+      "path": "crates/archmeld-api/src/commands/storage.rs",
+      "sha256": "2cca7756ee57b39d8bf2879f1d0d40a401d3eef18452ba5d4a0d6c2b58c3879d"
     },
     {
       "path": "crates/archmeld-api/src/lib.rs",
-      "sha256": "2c06aea2dfeda91a9fb2d76bc1f14098c835aa643c20881fdc2979ee46b619d7"
+      "sha256": "b7a3ebda91401cacef61d20358d1a89af9630083b9e29a483c660356c6209e64"
     },
     {
       "path": "crates/archmeld-api/src/main.rs",
-      "sha256": "4ded9f07d28af546b94534e8b6557ae6f543f856f86952b6000032dafd342fc8"
+      "sha256": "5ce68adfdd26752cb79f28395c7f7821aaa544e8a2acccbc9d26663cfbcfa2f3"
     },
     {
       "path": "crates/archmeld-api/src/mcp.rs",
-      "sha256": "85150d64e16a289d5857d2fd2908eb8d764617195be0bc9636a7c6bf6580807b"
+      "sha256": "6f9ca5e5ed58ae65c7bb9966db2009409d5b19613f2e25b677f0f13596e8a91b"
     },
     {
       "path": "crates/archmeld-api/src/memory_limit.rs",
-      "sha256": "058358eeffb98069e008a1550f46474685ce7e00869dfde6536234dacd8b8e98"
+      "sha256": "1af51687381961a6c4f7c6ec5f0a87b6d01a19c2733fa36ae1ac22293a0322b8"
     },
     {
       "path": "crates/archmeld-api/src/onboard.rs",
-      "sha256": "b44c523d8d47d14f3e04917d68eb37bb83961507546a78c651f5bf1dc5b0fc1b"
+      "sha256": "26e79ec2ec15a7d3f91c7c03ce043ba1f5eb1c4581e1c163a59de848f416d65a"
     },
     {
       "path": "crates/archmeld-api/src/pipe_security.rs",
       "sha256": "36fdc8d1d5e7b4dda6f23f5ffd19ff407109a23b59a7eb1d343c146cf572cea9"
     },
     {
+      "path": "crates/archmeld-api/src/routes/architecture.rs",
+      "sha256": "54fa0ba671c91e25658dca19a324f4cc816ddc13ad599ae36102be03d789aebe"
+    },
+    {
+      "path": "crates/archmeld-api/src/routes/changesets.rs",
+      "sha256": "c8d836823b83510347bb3e1fe11b485c666ea3bfc32311b4a8e43bc7a73c1663"
+    },
+    {
+      "path": "crates/archmeld-api/src/routes/grants.rs",
+      "sha256": "8bad50a1f416567f57a75397e30ab143a3313e93cf0ce1baf4ad45934678f2de"
+    },
+    {
+      "path": "crates/archmeld-api/src/routes/interpret.rs",
+      "sha256": "09d451d7f963b071a330c3c67de4f9b48320066520e2595bfe7a508a28d92739"
+    },
+    {
+      "path": "crates/archmeld-api/src/routes/jobs.rs",
+      "sha256": "acae1faa1144ba106e6b74bb75cfa51d0886faf6d795dffbabb287475b500c72"
+    },
+    {
+      "path": "crates/archmeld-api/src/routes/mod.rs",
+      "sha256": "eee5e93fde6f217690abffdc8b87c15724ba8877a59aac7a792e05776a0a0a62"
+    },
+    {
+      "path": "crates/archmeld-api/src/routes/ops.rs",
+      "sha256": "7a245a77bdae0ade6c58a6790697f264ef338621dfaa67193e40c7c9f809bcfa"
+    },
+    {
+      "path": "crates/archmeld-api/src/routes/projects.rs",
+      "sha256": "611c8d57ca3bc8c1858585be913910fe7b8220d4b17ef028b4ba276770cb7d44"
+    },
+    {
+      "path": "crates/archmeld-api/src/routes/query.rs",
+      "sha256": "21e0db2f6f3268293ec98fbc17bc42e9c183728c35bb41aef2bcf3b5e50e3e65"
+    },
+    {
+      "path": "crates/archmeld-api/src/routes/runtime.rs",
+      "sha256": "53b883a5473916a8163b55ded627dcecf50cd2901cd18956cdd5420c388b48d4"
+    },
+    {
+      "path": "crates/archmeld-api/src/routes/scenarios.rs",
+      "sha256": "7e04bfa8f4feedca1f7c52d10c09b12f4f97c9c1f162a58d43c35b35700d7184"
+    },
+    {
+      "path": "crates/archmeld-api/src/routes/status_review.rs",
+      "sha256": "bf8eda7dce92efa06a24b40dfcaedeb605f9c552cee3e36b90c2389953a7c41d"
+    },
+    {
+      "path": "crates/archmeld-api/src/spec.rs",
+      "sha256": "e0786fd588e92e6552e8b5ecaeb0a98cb5f693c01f780c839ad65f36cf75737f"
+    },
+    {
+      "path": "crates/archmeld-api/tests/authority_http.rs",
+      "sha256": "fe4eb987b4ada0b8e0d5bbfa8b05818919e336d4468f8c44e2537c5a85ec2e17"
+    },
+    {
+      "path": "crates/archmeld-api/tests/cli_exit.rs",
+      "sha256": "49ca97a36fff7fdb63cbaa47cc2b7e3d646e5662f6ac91d152a99bdeedbad37e"
+    },
+    {
+      "path": "crates/archmeld-api/tests/grants_http.rs",
+      "sha256": "6d3942c3a41900161c9be2fd31336505e42f343c44cd0864f72854b00872b041"
+    },
+    {
       "path": "crates/archmeld-api/tests/http_contract.rs",
-      "sha256": "2eed31c388c55e10f49618a31c4047c6dc83e74b65c04a0d947359d48368eeb3"
+      "sha256": "d9fd3d1f214111ff699d12c97514c6737ce8d976eb084d772dfbc8acbd4b7f44"
     },
     {
       "path": "crates/archmeld-api/tests/interpretation_http.rs",
-      "sha256": "56f727016329a8b9ae648ec8bafd3d9102045d8119f33ad97fd59ceefdbb904d"
+      "sha256": "54e3f8408ea00a26e507e2b8a86765d104e7e908ab78628fc81609a153e2f1e7"
     },
     {
       "path": "crates/archmeld-api/tests/mcp_stdio.rs",
-      "sha256": "8872b692814524cfef838b2b597b32a5d5437d32dac4f24164080b8a6640d880"
+      "sha256": "ad2965797bc863ffc2b9f889cb90bf513d36e42f406b3b83f3ff95994a125ab6"
     },
     {
       "path": "crates/archmeld-api/tests/named_pipe.rs",
@@ -656,7 +805,7 @@
     },
     {
       "path": "crates/archmeld-api/tests/onboard.rs",
-      "sha256": "c109da803214db823d8898c4c507afeef19ba42d594d6b68a3d043df1353d84f"
+      "sha256": "9ed2acb08270d196529890e39ba1fa92b14e012357d453936c4d06db37d05004"
     },
     {
       "path": "crates/archmeld-api/tests/report_http.rs",
@@ -664,7 +813,7 @@
     },
     {
       "path": "crates/archmeld-api/tests/scenario_http.rs",
-      "sha256": "1fda631fecac434ffd1f5cc947d06cf8ba488c5eb0eae97bdb8e7aac8adffe0f"
+      "sha256": "6ec9b4910caf6d4c903159455b5df0c5d3970824e1cdb3cf8380a5c6745e9e7e"
     },
     {
       "path": "crates/archmeld-api/tests/security_http.rs",
@@ -672,15 +821,19 @@
     },
     {
       "path": "crates/archmeld-api/tests/security_mcp.rs",
-      "sha256": "c7cf0cd29cab723617fe321634b16960bba12fa495ce63929d0f260a8b62bccf"
+      "sha256": "840d0df24a982ae6cfda522df2501906e52109eefe2a93c296949c952fe3b773"
     },
     {
       "path": "crates/archmeld-api/tests/trace_import_cli.rs",
-      "sha256": "d5e08f12b098e9c863df21fa13b8b22c7edf614b47770aea619d05198c48ab7f"
+      "sha256": "f68a1f96507b56442c9ba7e50af39e4b3984b6551c52b3d089b402243b855fa6"
     },
     {
       "path": "crates/archmeld-api/tests/unix_socket.rs",
       "sha256": "da61f5ce6b49f666f594eafb92390f4418bf8ff550c54c0d36496b1c7eb98dad"
+    },
+    {
+      "path": "crates/archmeld-api/tests/verification_http.rs",
+      "sha256": "f23f8c2ee8bcc2c10624aea1f27534641541a8262385c7056ed7acab8f6d04f7"
     },
     {
       "path": "crates/archmeld-api/tests/watch_cli.rs",
@@ -688,7 +841,7 @@
     },
     {
       "path": "crates/archmeld-core/Cargo.toml",
-      "sha256": "3f5b1e3d7ca4a6e7233e79692cae0c272cd342aa18276133d89afbd8db1874b2"
+      "sha256": "607b88cf73cb119398ea80ac9d47ab3b52e40965cbd6aefa5dc1fa02c7bb53e2"
     },
     {
       "path": "crates/archmeld-core/examples/import_export.rs",
@@ -699,8 +852,12 @@
       "sha256": "246ab9537cf64f9367578f3a7a827ff3c1f5a39fd9ae3ef751d7d36853f5d7d3"
     },
     {
+      "path": "crates/archmeld-core/examples/review_benchmark.rs",
+      "sha256": "52dc396772b25e1d85e34da579e6a50152d96192b56dc6197c68f6d807be2f6a"
+    },
+    {
       "path": "crates/archmeld-core/src/analysis/blueprint.rs",
-      "sha256": "0d42d5676317c5b0d54086fce97a3c1dc24c94823988791b0b67b5e67136a9d1"
+      "sha256": "57e9792466ccb40d24fe17d1cbba91e9ab5a271ed63dfc8915c3d80e31d45f43"
     },
     {
       "path": "crates/archmeld-core/src/analysis/cognition.rs",
@@ -708,39 +865,47 @@
     },
     {
       "path": "crates/archmeld-core/src/analysis/cognition_map.rs",
-      "sha256": "ffe3ca628a86dce6b68bec8351f824ed7bd47ad9bbaffaa1e5d1cd861dfa17be"
+      "sha256": "af656302523807ce9b179564c27cedf1cf67f33b3cedcc83a0c9b4e0b133033b"
     },
     {
       "path": "crates/archmeld-core/src/analysis/context.rs",
-      "sha256": "3d68ec45776af051ac902e72c6c645ad0ef1635328ef10b149f0b25dce104c13"
+      "sha256": "3764e364fd56559a2be7298f168a23d5c6f5955462e4250949afe678a07af722"
     },
     {
       "path": "crates/archmeld-core/src/analysis/interpret/architecture.rs",
-      "sha256": "173beef20523cd35d90978a206292dd8a185197469e7f5f53eba07e1ab314ed1"
+      "sha256": "fc2bc4f6ace96bc772c7195f06122e6dfc8c6176dc061db8b55f0f97b6f0e32b"
     },
     {
       "path": "crates/archmeld-core/src/analysis/interpret/claims.rs",
-      "sha256": "76d8f51a405d05403c85f9ce04bd44ebe56fae105852b60ef9c787fb61d85e7a"
+      "sha256": "188073c46539982f2b951bf58425607716b01a7377635b9444ed337c1c93aeb8"
     },
     {
       "path": "crates/archmeld-core/src/analysis/interpret/codeboarding.rs",
-      "sha256": "dfa2435db6c5773d04243ac75749584dc82fb0f7d6ed1dd70e68e1605e6026e6"
+      "sha256": "08addf2e89a97ad77076609eab0451dce6418d79bae939f8831e3f9ce67b8841"
     },
     {
       "path": "crates/archmeld-core/src/analysis/interpret/investigations.rs",
-      "sha256": "c466b009f861990486a8713ce075313acc2b9c5a1495d5a0021118375847aacc"
+      "sha256": "e6fa4722c15212d2791442829b2c77aa95c522bf0d25710def9656dc5ffda258"
     },
     {
       "path": "crates/archmeld-core/src/analysis/interpret/mod.rs",
-      "sha256": "6b6a4d572f1863ff449c700fea24ef203620134fc216ad44ae06aaf07acd412b"
+      "sha256": "9c5ba8f2ad82c46a6157e361beba83efb30725710d2162a8c6f3420dbe772957"
+    },
+    {
+      "path": "crates/archmeld-core/src/artifact/chunking.rs",
+      "sha256": "c7f8bab54cd69dbd3f829b85bf6188531ad6d0c099a26a47163999fe43e8a6ad"
+    },
+    {
+      "path": "crates/archmeld-core/src/artifact/mod.rs",
+      "sha256": "8eb0bbf25ca955ed25215940ba6de08a535c61ae2e9e9a528ffe1238ba3e7a52"
     },
     {
       "path": "crates/archmeld-core/src/change/apply.rs",
-      "sha256": "e7b1eb2cc1fd33d1a2a670173cd1831cb418144dda65c00c5b789eb6a12284a8"
+      "sha256": "ac30e9c191ad28ff83ab4b90706e138761bb0370d15693c6f7d7f411bc752be7"
     },
     {
       "path": "crates/archmeld-core/src/change/changeset/mod.rs",
-      "sha256": "162538c05a887a0090340d8feea3070fe2b326f12d2a5aa9b235b5f9e24d101f"
+      "sha256": "fc88751f322eebe676d8951e4ae754e00a7a649135dc8886571d6df89725c764"
     },
     {
       "path": "crates/archmeld-core/src/change/changeset/prepare.rs",
@@ -748,35 +913,35 @@
     },
     {
       "path": "crates/archmeld-core/src/change/changeset/staging.rs",
-      "sha256": "827324f0a81ccb8cdba962913eddde842cdb60468324dbea5b9c68edd9d33f16"
+      "sha256": "9689eff3f93087432f2631542f8d906fe1ec25e152f140943ea216f3c315fd34"
     },
     {
       "path": "crates/archmeld-core/src/change/plan.rs",
-      "sha256": "54cb3fceb82f48bdd0d211cdb0060d06d3ce54239bc7e893677caa82b478a0d9"
+      "sha256": "003ddce6df74dcd4a376572fc0ef62d29077b57fd67e5b976619c0395c39b827"
     },
     {
       "path": "crates/archmeld-core/src/change/predicate/invariant.rs",
-      "sha256": "c7aa73cca33282e4f16c64de5fe476a55b07da3c235c421b629cdec5b967625d"
+      "sha256": "8ffed907fbae13eeb88678333df8bb986d5116231a614e3d22455ea3c6dc17a1"
     },
     {
       "path": "crates/archmeld-core/src/change/predicate/mod.rs",
-      "sha256": "1ccfac75e29ab16af057913655ead71bd940a58e757d338cd58887092fd5c7eb"
+      "sha256": "251a208a5e5e00164efb07b04c939ef6dd26496fcd6f9162594bedd518e58736"
     },
     {
       "path": "crates/archmeld-core/src/change/predicate/numeric.rs",
-      "sha256": "aab05f79899928a45df0a08a445e5c58662eeb8979b622c6638eac8b9d1d113c"
+      "sha256": "a84216181c0ae7e1cd31886a05666df4539acb8d580c0af6dcd9a795d0cfa9b6"
     },
     {
       "path": "crates/archmeld-core/src/change/predicate/performance.rs",
-      "sha256": "1a7e9bc93c1275005edd904a33357400d785353a3bd5d82ed7f6ef0f5f253cdf"
+      "sha256": "27cfe13b47d4a4728b6b819ca07f3b25f02455eee87f0739a0e0e3b698d22dc3"
     },
     {
       "path": "crates/archmeld-core/src/change/sandbox.rs",
-      "sha256": "25ceb204646332f9b1641461708e05a0e6579143003900050e460a2410321720"
+      "sha256": "6a1af383a51bdff5fb4d4ab0a073b727a3ead6b12fb2d7871d7dbb84276a4ee0"
     },
     {
       "path": "crates/archmeld-core/src/change/scenario.rs",
-      "sha256": "fe95c8d4ed8d3bb3dfbacb5c4df132d034cfe03d10c02f1961086f0db198b712"
+      "sha256": "653fe199d298288c5add3867add316838c1a729c958e9ec769ab6b9cd571f8e4"
     },
     {
       "path": "crates/archmeld-core/src/change/units.rs",
@@ -784,7 +949,11 @@
     },
     {
       "path": "crates/archmeld-core/src/change/verification.rs",
-      "sha256": "e9ee772e952c27fdb9ab66d01c414468b0a5f0678035f1ee4aa0a21b5e9f3b1b"
+      "sha256": "a44fe37ceb94765df19bd5b61db5605d606a0f6d5ff9d52575439c6a393bd40d"
+    },
+    {
+      "path": "crates/archmeld-core/src/error.rs",
+      "sha256": "27c1ea3e99752d0379b90803a7e2cd944c163ce058531589f404ff6e850fe8a1"
     },
     {
       "path": "crates/archmeld-core/src/evidence/anchor.rs",
@@ -792,7 +961,7 @@
     },
     {
       "path": "crates/archmeld-core/src/evidence/bridge.rs",
-      "sha256": "d3c769d64e6e2d0582b9b6ab325a2c0d9cfece366b4ca1ced160ab7b8dfce045"
+      "sha256": "8b62fdb4eb1568d976bae1eeccc7c6b0d9c435718aabdef1b82045242ece963b"
     },
     {
       "path": "crates/archmeld-core/src/evidence/events.rs",
@@ -800,7 +969,11 @@
     },
     {
       "path": "crates/archmeld-core/src/evidence/hash.rs",
-      "sha256": "8472703462759c18ed9ae75f8ab487d564c4b183ec5b6874f992b1dc3a1a5ad7"
+      "sha256": "5c951e4af33f27c49bb2f025b137b36cd1ef349b48ba4e5060ebe4df5ffefac4"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/human.rs",
+      "sha256": "e932e44d4383a66be5e4449f62569c6b0fb35d15ffdf5e92f10978e9efc2554f"
     },
     {
       "path": "crates/archmeld-core/src/evidence/identity.rs",
@@ -808,15 +981,15 @@
     },
     {
       "path": "crates/archmeld-core/src/evidence/query.rs",
-      "sha256": "88b080011be83f147e403fa9a8a4708174af7f0f8648158268150010f8476293"
+      "sha256": "29213b10998d555df0a6132fe9451449cab8ed9071813916c3ce69e7b731f687"
     },
     {
       "path": "crates/archmeld-core/src/evidence/retention.rs",
-      "sha256": "eaaf5e04e5332e790a5ca0f8504ea200b4d593ee774425b3ea9f3a3e5364c8ea"
+      "sha256": "b873b5151c14c0b9bc8cfec5ed1328fdc733c92b671ed7274f72f554562d8a54"
     },
     {
       "path": "crates/archmeld-core/src/evidence/snapshot.rs",
-      "sha256": "16a1f6641f45280c7ca1a1d8c90c8629d4446f30ef7d9cf3f13a469ebc87b0a3"
+      "sha256": "105c9a3bcb49324acb21d5bcad17ddbc9326e38ef0a0d3af75fb4d94631246dd"
     },
     {
       "path": "crates/archmeld-core/src/evidence/source.rs",
@@ -827,8 +1000,28 @@
       "sha256": "e6a6db9b15a7439db603ae910372145de18d5f69079e5bb994bc33ba65f812b1"
     },
     {
+      "path": "crates/archmeld-core/src/evidence/store/artifacts.rs",
+      "sha256": "419140a25bc93610eb6eaf787519fe41feeb0132e48326efb4bcfbbb550cbb12"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/execution.rs",
+      "sha256": "4cf2a61d8977c3b4610bb1ff95ec8231e13002046de3abadefdf90cb45e4c27f"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/graph.rs",
+      "sha256": "1c0b521e1cfa0a716605c45d55561dd39e54b8ab12f3623c546887dd0fa8fd4d"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/graph_reader.rs",
+      "sha256": "14cc765347f20861529082f86780bc25d26625d0272f38b264ba82a0d7ad1dd3"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/graph_write.rs",
+      "sha256": "ffb93609448de447b5cf15cf8d764f2fadb616df9a852d913e59c26a41439d61"
+    },
+    {
       "path": "crates/archmeld-core/src/evidence/store/import.rs",
-      "sha256": "07d6ee231e2db4644f8dbdd0f7ec68382fe9258c0b42f91289bf423cc1f94c76"
+      "sha256": "b12925dccbeae86052413f266a1568f69d6c76e9ec91afb6c12d322ce5221800"
     },
     {
       "path": "crates/archmeld-core/src/evidence/store/migrations/0001_init.sql",
@@ -907,24 +1100,88 @@
       "sha256": "ffe0b05c6ca195e9e39fcfe93826959fb447a996380e67318dfb48555fcd0946"
     },
     {
+      "path": "crates/archmeld-core/src/evidence/store/migrations/0020_review_reports.sql",
+      "sha256": "f82cb0a2f26a222e6dfcf6ffdc7fb084a10122f519ed3852d883ea02913fa153"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/migrations/0021_authority.sql",
+      "sha256": "a8f4a2e719f874c1562f36e1be8da2d73cc8df855bdaaf9e6c68dbbff7d23109"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/migrations/0022_storage_maintenance.sql",
+      "sha256": "6d0a05cbd38662570cbcc4feb8ff4ec8a99ddc1c7cfa444bf67a3605131b5af9"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/migrations/0023_runtime_metric_chunks.sql",
+      "sha256": "a27cf9114f3bed549e3fec45712f95854aed8c0f2346af79370805e2cbab90c2"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/migrations/0024_runtime_span_chunks.sql",
+      "sha256": "2ed0738997c6f04642e8a2ee4ded74a24cb3ad357c75e68e967919ce03bf41f8"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/migrations/0025_runtime_artifact_raw_size.sql",
+      "sha256": "e1e24375b2c0fa7f745274ada66a83b3976989a5c72b3a80217f31aff3c17222"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/migrations/0026_compact_graph_indexes.sql",
+      "sha256": "34252a1f32ad176c9c309de02e3398b5d28727b155d3489950dfae28ed5d6df7"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/migrations/0027_snapshot_graphs.sql",
+      "sha256": "963f281dad7605a28df6253dab96bd34810b15cf4e2f670a7fa0dc86c34da67f"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/migrations/0028_graph_overlay_fks.sql",
+      "sha256": "4525b709c6fca2dc6fabc8ce6bc2c3b15b73ad2a03e6e8e9baa792b214b232f7"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/migrations/0029_artifact_lifecycle.sql",
+      "sha256": "b751aa19f9b0252c11b12435ae49131462aec9fe52e082348d784e9b819e945f"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/migrations/0030_grant_policy_and_cancellation.sql",
+      "sha256": "b4de89f0b9a58535f050efaffa394c6b653e14e742d2c586e50f072015f1e512"
+    },
+    {
       "path": "crates/archmeld-core/src/evidence/store/mod.rs",
-      "sha256": "add12f3b2413fe1a0a03f268afd08021e2aa89e9ea51e2f16b184781d6b94fe7"
+      "sha256": "7fc58bb0bcbdb46a818a4b828897587692116892b7302ae62a6257857bfb9b48"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/payload.rs",
+      "sha256": "cd58c1cd03a27f10eec718a837082a1022455a094729d3f22fece5a27a11c02f"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/policy.rs",
+      "sha256": "c713bd548b2c9cd336f7fe8823a95599601036de79f7925d769d76569193ae08"
+    },
+    {
+      "path": "crates/archmeld-core/src/evidence/store/snapshot_manifest.rs",
+      "sha256": "55dc6e6dd0f7ac39ea4c2d19b212b870237adb07196a3ba022a322bf2ca474cb"
     },
     {
       "path": "crates/archmeld-core/src/evidence/store/types.rs",
-      "sha256": "023a9d7f0eb1097f4345f7994128a7aba612ad305dff1799803ce3d35b5dc81a"
+      "sha256": "3f80ec541bc4e87adb25b0173213885c95d5ef76a8c3c3f8319ed30e9ae99f28"
     },
     {
       "path": "crates/archmeld-core/src/evidence/store/validate.rs",
       "sha256": "762acb2ebe325cf8ebf245b54b9eaf7c9afb2a8bab76cee3738e9369b24b9e4b"
     },
     {
+      "path": "crates/archmeld-core/src/evidence/store/working_copy.rs",
+      "sha256": "58c93633a36db41dd7a2935a93203942b791abfc42172f82ec78cd2b12741ec3"
+    },
+    {
+      "path": "crates/archmeld-core/src/grants.rs",
+      "sha256": "558ab690dd339b599759a33ec9768deee94a14d0519d9dc570464e1c90d9a8bb"
+    },
+    {
       "path": "crates/archmeld-core/src/lib.rs",
-      "sha256": "8c6b54bde347bd248e6a57f0b151a579e17d114a395cd875c82646a070e22f5e"
+      "sha256": "170600c9023cb1ebfed09bcdc1f87615cf72f81aafd3e430679025622151c8b2"
     },
     {
       "path": "crates/archmeld-core/src/ops/drift.rs",
-      "sha256": "8c79217346349776dbe35c86bbe6f935d7b76dbe5be6a8e9fe87f5e36f2d019e"
+      "sha256": "a6a4cc3290f30a5dcdb3b327b66e8a19ae6cecf72d0e2111306c6079e3d0cefe"
     },
     {
       "path": "crates/archmeld-core/src/ops/encrypted_backup.rs",
@@ -932,15 +1189,15 @@
     },
     {
       "path": "crates/archmeld-core/src/ops/instigator.rs",
-      "sha256": "4657b5715098452779979a3d1fb42108a8e0e66567ea68912fbb27fdc31af28b"
+      "sha256": "ea158c78be2b3010fc5ffd34eb3c625c3d2c5b8b51c894adce61109176dbc01f"
     },
     {
       "path": "crates/archmeld-core/src/ops/jobs.rs",
-      "sha256": "2ec02dbfd6879391689ac9995d9441d457771b23b9a5f6682171a436c0258d62"
+      "sha256": "08603dd636ac3ce4138a0e9510ea70ab67593873271207478b021e5328223745"
     },
     {
       "path": "crates/archmeld-core/src/ops/manager.rs",
-      "sha256": "55d0eaffab9ce6c5eb53edf367e54d8f4a0fe4dc55e48bb213d33e18b825dde2"
+      "sha256": "7d3472a4e5eb9c1c4a850aa567b43bb1f6d24b9e30eaccaa4df087b80bb4ff8f"
     },
     {
       "path": "crates/archmeld-core/src/ops/migrate.rs",
@@ -948,7 +1205,15 @@
     },
     {
       "path": "crates/archmeld-core/src/ops/report.rs",
-      "sha256": "614c4b74a71b545911e07e36fc3111660c40aafc53ad4838e742f7ddca523f7f"
+      "sha256": "2a8fd75fa831c67c2a799570678434d07199d9f88a3db8cb700c7ae3a5cc502b"
+    },
+    {
+      "path": "crates/archmeld-core/src/ops/storage.rs",
+      "sha256": "0d5e34f3a30b64f14e9ddd94b7fed128bcf66b3bb72495a58929b00c419e7137"
+    },
+    {
+      "path": "crates/archmeld-core/src/ops/storage_policy.rs",
+      "sha256": "e1f298eaffa214c877866b06fb8a6861231f0ded79e0a4c3e1a5e9f35d75eac3"
     },
     {
       "path": "crates/archmeld-core/src/ops/watch.rs",
@@ -956,11 +1221,7 @@
     },
     {
       "path": "crates/archmeld-core/src/surface/brief.rs",
-      "sha256": "5071d399b7636ca6dc4d722929b2bc17ac464b2910ed7c00b8753b62ed7301f4"
-    },
-    {
-      "path": "crates/archmeld-core/src/surface/error.rs",
-      "sha256": "27c1ea3e99752d0379b90803a7e2cd944c163ce058531589f404ff6e850fe8a1"
+      "sha256": "5ea65e18057564a6232c8071bb088530d34751e02d628391a47ee3b2c0934150"
     },
     {
       "path": "crates/archmeld-core/src/surface/language.rs",
@@ -972,11 +1233,11 @@
     },
     {
       "path": "crates/archmeld-core/src/surface/review.rs",
-      "sha256": "622aad5b6c1c27471c46a6038aef1d37758a6ceda81adea50270fbf562e85f04"
+      "sha256": "7a648816121a0f00b2452cd81693667d49c3ba050f78ef6af9c31529a603c24c"
     },
     {
       "path": "crates/archmeld-core/src/surface/scip.rs",
-      "sha256": "93dd70b7afd4e21838e52c154bec93cd8ffb47e7ce9be93be94b3697bda47117"
+      "sha256": "5dcfc45ad17855d93e68b406b015a60425d96f425d8c4b1bba3a5ccc9411f457"
     },
     {
       "path": "crates/archmeld-core/src/surface/status.rs",
@@ -988,23 +1249,31 @@
     },
     {
       "path": "crates/archmeld-core/src/trace/runtime/causal.rs",
-      "sha256": "19f259dd792ee23395fc44dc1511aed3c8f743c2de716487b090afd1f26e992d"
+      "sha256": "6ee28bdfe5d5d7614e71d258cef9e95c4858ad1355b58e320c9e6e405e40387e"
+    },
+    {
+      "path": "crates/archmeld-core/src/trace/runtime/chunks.rs",
+      "sha256": "294b953fa5c38acd1d5c1ae16bf2db611450586119d3944fc9832dedf0bc4364"
     },
     {
       "path": "crates/archmeld-core/src/trace/runtime/import.rs",
-      "sha256": "510016b75a48061a8eab292467740271023509026d7ad782ac282fe7543289e0"
+      "sha256": "8a7916e4533b346bb444f109c5377861a68db240a32fc1ccb9e91fdec1c30ac7"
+    },
+    {
+      "path": "crates/archmeld-core/src/trace/runtime/manifest.rs",
+      "sha256": "605d2716326ce8931793e0f5391e7c3f4c0487d194b181ec74190c028ab4e1e0"
     },
     {
       "path": "crates/archmeld-core/src/trace/runtime/metrics.rs",
-      "sha256": "723c770a02b02403afdd6af44d8ac38949ee809c75fc2d5def08454a7c3c04ba"
+      "sha256": "e97bc56db78a89b11a30aceb1d7a1f9ae65183a4139545d0184310932c6a170d"
     },
     {
       "path": "crates/archmeld-core/src/trace/runtime/mod.rs",
-      "sha256": "2a2f3c5b44dae71a2402d15fbe7c4a44bc289293f7ce668eb0332a08634b810d"
+      "sha256": "fea4c707d8efc25bfcac1a5ab023a9b4984f863005b1cc9a294ae1dc4a7c06c0"
     },
     {
       "path": "crates/archmeld-core/src/trace/runtime/timeline.rs",
-      "sha256": "0064000791446b4d0bb3ec7b58864bea9b44a95ff80b154d2e85d27a62483e21"
+      "sha256": "4007d9353c0a7dad43664edc280436971e40838b21dfcd01f1b1e6ac7c5eb515"
     },
     {
       "path": "crates/archmeld-core/src/trace/trace_adapters.rs",
@@ -1023,6 +1292,10 @@
       "sha256": "03f47f077bfda06cc6be097f75f000cbcdb8191f117252494eed24aaad7ca8da"
     },
     {
+      "path": "crates/archmeld-core/tests/authority_separation.rs",
+      "sha256": "2b7f6987b8c7f317370ac0da18454d807ce24dcd16794f55e25c25c8a940befc"
+    },
+    {
       "path": "crates/archmeld-core/tests/b017_model_analysis.rs",
       "sha256": "6760e0faecea9d0cfccd9dd25310ded97bde5073ec61e4ffb86769793d5aba42"
     },
@@ -1032,15 +1305,15 @@
     },
     {
       "path": "crates/archmeld-core/tests/blueprint_rules.rs",
-      "sha256": "1b47c2390c8552f83399ad790b3f0df7ee662812be7f4fd9030ce803aca655aa"
+      "sha256": "57f1523abb78daa6335a6b314f673e40112022a46b0d57d963f9bac12257cc27"
     },
     {
       "path": "crates/archmeld-core/tests/bridge_import.rs",
-      "sha256": "90e4b76d2576aeee29a2dbea4c57a9f7e8b2f0be221fb47c4d4e19ccadf4c51d"
+      "sha256": "ad9dbb3f80724812b08eac11d1ddd8b5308cad62139e6e073e8a99958e8d1eac"
     },
     {
       "path": "crates/archmeld-core/tests/brief.rs",
-      "sha256": "3c8164f3929c026024e0a382c6a557ec078de33af09b03363f76f702e774a623"
+      "sha256": "54dfd26e4c6f034e9654d8f8762f6998822f6d45ce081dbc8402c50905744c70"
     },
     {
       "path": "crates/archmeld-core/tests/case_b_scenarios.rs",
@@ -1060,11 +1333,11 @@
     },
     {
       "path": "crates/archmeld-core/tests/cognition_map.rs",
-      "sha256": "29ee5c03ecfccd8e38ea0e4c7b55cf750ef508a36c00c1a56f87c7cd8bb564f1"
+      "sha256": "d6e61df9e8018e6ef2169e8df83da7c9341b1e300eff16a5e34b1792a55235cb"
     },
     {
       "path": "crates/archmeld-core/tests/common/mod.rs",
-      "sha256": "37c9fd12364db9ea7dc986971cd802d002fead68745c58e43913db3a8494563e"
+      "sha256": "7286c2fd646c9e7edf7daa6582138d77263684e35f6ae4f3ce3051cee2e26ae3"
     },
     {
       "path": "crates/archmeld-core/tests/context_pack.rs",
@@ -1084,19 +1357,23 @@
     },
     {
       "path": "crates/archmeld-core/tests/csharp_pack.rs",
-      "sha256": "40e772049bd003083f1b27f8676a0cd626158ecf86fc4979838370c33fce24c2"
+      "sha256": "1f2fcda79c6aca09d80bbb0bc77b4e938c2ff7e7af85f7121d43a396e7fd79ed"
     },
     {
       "path": "crates/archmeld-core/tests/diff_review.rs",
-      "sha256": "7c34b9f698cab551638df473c8abb2148d6b4936ec4db775ed1238371cfe8c99"
+      "sha256": "04bfa9e8781704aa3df0bd9590fda50be6794ab2ee0d6188470eb5a9895c26cd"
+    },
+    {
+      "path": "crates/archmeld-core/tests/dotnet_path_guard.rs",
+      "sha256": "bd2533537d6bf499d5df8205e55541f4bcb1e0eab60035e79e1c72984c9d7abf"
     },
     {
       "path": "crates/archmeld-core/tests/drift_policy.rs",
-      "sha256": "f6cd04549d8c13aae813d334f74a2f52922da22f591c3dd3c5065679083f4992"
+      "sha256": "bb28ea4630ee7817499bce118d0935ecec1cdd295b89a8d2ca50892805430005"
     },
     {
       "path": "crates/archmeld-core/tests/drift_recovery.rs",
-      "sha256": "334166085c061179acacd59d1fe0f8743bb9deeb6f2807e8b4e833477e269f5d"
+      "sha256": "5010aedc1074f14274b036ef91ff594b8f9a5f155741f2b96ca56d34ff044303"
     },
     {
       "path": "crates/archmeld-core/tests/drift_watch.rs",
@@ -1112,7 +1389,7 @@
     },
     {
       "path": "crates/archmeld-core/tests/evidence_transaction.rs",
-      "sha256": "7b841d97e9b3a0a0c7f1b692907d67469a403833e49831de1839f6f293fc50e7"
+      "sha256": "03fd40e94cd2c635053ddf6e59c0bfce3c0b7d20d5cc511bc12efdb4ed1cc8aa"
     },
     {
       "path": "crates/archmeld-core/tests/fixtures/causal/consumer_worker.py",
@@ -1131,8 +1408,16 @@
       "sha256": "6fd8e38a37c4ca33fb49c3e0b4ab9f04f6befb850a31f6a1e9e3839cb43f53b1"
     },
     {
+      "path": "crates/archmeld-core/tests/grants.rs",
+      "sha256": "a3c39d37ead5bb9f8ffcc0ded1fae544248204057a13dc50766d3f1e9d0863a3"
+    },
+    {
       "path": "crates/archmeld-core/tests/hash_vectors.rs",
       "sha256": "ab38e84d1a04f754cb8a5967059373c3f969528e8d5a0b10bb78fe03d12cb5a1"
+    },
+    {
+      "path": "crates/archmeld-core/tests/human_evidence.rs",
+      "sha256": "e6ccd126d690986f239bc596284e7dde42b6cac9714ddff1a6d548d43a961fe1"
     },
     {
       "path": "crates/archmeld-core/tests/instigator.rs",
@@ -1140,7 +1425,7 @@
     },
     {
       "path": "crates/archmeld-core/tests/interpretation.rs",
-      "sha256": "d299a4fba536c7751d0873062bda8bc1e403ffec2c96cdb0da17e6986ad0fb09"
+      "sha256": "f64f1e31e94e6a567882d59f80075c7e1b20b8e7e2ede402c6dd42cf4b8522bc"
     },
     {
       "path": "crates/archmeld-core/tests/java_pack.rs",
@@ -1148,15 +1433,15 @@
     },
     {
       "path": "crates/archmeld-core/tests/language_broker.rs",
-      "sha256": "94f879d437ea4330a9a8c1e67cdabdda7cfc2210a4e0b15350a7015fe87b5de6"
+      "sha256": "39e497351ac870a39b4ce808b61f9731e355b9260f6a13553086926ed5f05b6a"
     },
     {
       "path": "crates/archmeld-core/tests/language_matrix.rs",
-      "sha256": "1e071e712a9fdea76ab8a514ff51675b722b051c7fe11067540d3206ddd5ce8c"
+      "sha256": "a8556461224b398e58810f7cdd5c6f0f2da8bae6ab8557ff27353efe792e914f"
     },
     {
       "path": "crates/archmeld-core/tests/language_medium_projects.rs",
-      "sha256": "cab3e52cbba54672f404e1eb6f8f999f82a0a2c45af260811788f4bb3aa59e1b"
+      "sha256": "9c63989803af554864f9fdaf8d88eef2800c522b37769abf6614bece3fd62f2f"
     },
     {
       "path": "crates/archmeld-core/tests/language_packs.rs",
@@ -1164,11 +1449,11 @@
     },
     {
       "path": "crates/archmeld-core/tests/language_rename_apply.rs",
-      "sha256": "6981588f59d9db129a3c9f7874a8dabf84d3e5ebe40d970a10546a89677bacad"
+      "sha256": "e88b2894d0409acb841741b045906a26d65afa75f577ed5d7ed7d1d4f4c25abe"
     },
     {
       "path": "crates/archmeld-core/tests/language_runtime_linkage.rs",
-      "sha256": "ba6a6021310d96c432bec3f4f0d3afc481cbcb15cf6dc95d227fc4b5401d07d2"
+      "sha256": "14d432bb4db87f3c8009fa019d9773e6e16667f4fb79ee2461390be9a48770b8"
     },
     {
       "path": "crates/archmeld-core/tests/ledger_migration.rs",
@@ -1188,11 +1473,11 @@
     },
     {
       "path": "crates/archmeld-core/tests/offline_report.rs",
-      "sha256": "a6165cffa39f224d0400e8898adb6a52604504be9e86c6908bc14effb2106e0d"
+      "sha256": "1ccfe3178358e81d39eaa39fc24f023591350a6dc8e3e21df7c1f546e0ed1ca7"
     },
     {
       "path": "crates/archmeld-core/tests/perfetto_native.rs",
-      "sha256": "5c2781655563886efcdbcbef9b4c17901637341a1722024fc1b7c1bc15fc6b7b"
+      "sha256": "25d2f6e36584d1e2ec3b6b5c51ed8a4162519f080a570b9ee1b57265d06c1681"
     },
     {
       "path": "crates/archmeld-core/tests/perfetto_trace_processor.rs",
@@ -1200,27 +1485,35 @@
     },
     {
       "path": "crates/archmeld-core/tests/plan_contract.rs",
-      "sha256": "fbabd07454c2f3716d4e2b00209f88d5a9b221378f0d315c8afdc2ac1833b3f5"
+      "sha256": "2ea1a81bc6dd2175b6ab244dc0b0dff79e0843e1a36fc383ffbf97f2156e36cb"
     },
     {
       "path": "crates/archmeld-core/tests/query_api.rs",
-      "sha256": "0165d7b0fbe3a9bab503a8962478833251bfd45a52f702806dcf59c8d48f2cc1"
+      "sha256": "af52d192ceede491d462ed8c330bbc9a03fb5d26177edcc64a824318dba1e1c9"
     },
     {
       "path": "crates/archmeld-core/tests/query_filters.rs",
-      "sha256": "8a600b0f985350e4486b923b834b88777c3d78288b0344ab0cd2204d0dc95c54"
+      "sha256": "71c3b57ff136f0840e6a2a790e4718ef9e399e250954113784be948db20c62c9"
     },
     {
       "path": "crates/archmeld-core/tests/query_pagination.rs",
       "sha256": "3b58193676237578b9fee205bf1552174df928cc03e5596f4e00ebab03e02ac6"
     },
     {
+      "path": "crates/archmeld-core/tests/resource_invariants.rs",
+      "sha256": "2249489ffd9f43466a7449f5da727c70611732b74490befd58b6180365dd1e56"
+    },
+    {
+      "path": "crates/archmeld-core/tests/resource_lab.rs",
+      "sha256": "f68b20884c5ffd3f6b604394c47e9e41b4b580c6f98a61dc46a0c63cb6f9ca21"
+    },
+    {
       "path": "crates/archmeld-core/tests/runtime_causal.rs",
-      "sha256": "4580d12b288db5d9a8221fd80f87e68846a42b519d22c95df03797741b6e51b2"
+      "sha256": "286947f5d50ddb3d0d76469720d58ad94ae768a3ed3e18f478bbae6c38e07b6d"
     },
     {
       "path": "crates/archmeld-core/tests/runtime_timeline.rs",
-      "sha256": "17b96368e52f6299a3e13ddbcb7a42463b5221e21330bac55f04035e4eea1144"
+      "sha256": "7e28d85541d51030d4eb362623f00fa816c2cd8992b1e11f361b62fd62d6417c"
     },
     {
       "path": "crates/archmeld-core/tests/rust_pack.rs",
@@ -1236,7 +1529,7 @@
     },
     {
       "path": "crates/archmeld-core/tests/scenario_trace_link.rs",
-      "sha256": "a18b0716800fe996f0690b0f403e0ba6f6ae10a95d6bf191e7dc4e733b92d835"
+      "sha256": "980861656a334632ded800481db4278538f37f6f1c8a69c3c427b98f11214f64"
     },
     {
       "path": "crates/archmeld-core/tests/scientific_profile.rs",
@@ -1244,7 +1537,7 @@
     },
     {
       "path": "crates/archmeld-core/tests/scip_import.rs",
-      "sha256": "2acbd5f0ef59d4d697f66c2ba01a055a97259525d9ebfad8cdb954dfa6fe8f41"
+      "sha256": "93973b4edff03121c7de12eeeb6bb4e5abac4830f5b7089d567c8507467ad6d7"
     },
     {
       "path": "crates/archmeld-core/tests/security_external_write.rs",
@@ -1260,7 +1553,7 @@
     },
     {
       "path": "crates/archmeld-core/tests/source_file_api.rs",
-      "sha256": "aada06d698993cf2c2bc4c27c7455ebbaacf7417958b5785a11b3d0c80d0efd9"
+      "sha256": "7330cbf9a0a866ced5267a677177e1290260da8c12f68c1a340492dbe52bb697"
     },
     {
       "path": "crates/archmeld-core/tests/source_search.rs",
@@ -1268,11 +1561,11 @@
     },
     {
       "path": "crates/archmeld-core/tests/support/mod.rs",
-      "sha256": "28cfe57f47ceef423c0166efd5047b3990e63a8e26323395c6e567708b1f83bb"
+      "sha256": "afd41173b7cb01a7c2149161815e4c364a283c59130f6fdecf373d5033a8134b"
     },
     {
       "path": "crates/archmeld-core/tests/t3_stress.rs",
-      "sha256": "0081bc60e04ec2e5832a87015a7ce4b7ed7061f80da0564acd9b3bc9e17657e8"
+      "sha256": "6c1bbd6f9595d3d5968d9b8afc3b03058c94c3a49f262c987ea796c72b26fdc6"
     },
     {
       "path": "crates/archmeld-core/tests/trace_ui_fixture.rs",
@@ -1280,11 +1573,11 @@
     },
     {
       "path": "crates/archmeld-core/tests/tracy_native.rs",
-      "sha256": "4ae1c922f95f4dd1c5d7828b4683be4f0f03f1839aff8e753a621581cf945df6"
+      "sha256": "a0539e765c16c53724c34d70d747d61588fbba69f183d9593310aaeaaa12951c"
     },
     {
       "path": "crates/archmeld-core/tests/verification.rs",
-      "sha256": "3486be81a415986f672c5be9730582e5919a1325009f988af660c586ae170a5a"
+      "sha256": "71ff6504e813c4b419ad72000816f939d95a39a29f0eafd7f0b8a01e5c537106"
     },
     {
       "path": "crates/codegraph/benches/graph_operations.rs",
@@ -3680,7 +3973,7 @@
     },
     {
       "path": "crates/codegraph-server/examples/archmeld_export.rs",
-      "sha256": "ff5623dd3e04f0b1c88e0232f79f63682a5daeb77ff00ef256f3683f25cf8536"
+      "sha256": "7cfd20542dd14633c58c637e2c9deb04f6295c990f5469e0eafb5d412bd695d8"
     },
     {
       "path": "crates/codegraph-server/src/ai_query/engine.rs",
@@ -3944,7 +4237,7 @@
     },
     {
       "path": "crates/codegraph-server/src/runtime_deps.rs",
-      "sha256": "df78f77267d407bcce1740caed8903323130e95ee71912bd3e6cf13644bf1176"
+      "sha256": "97b542492dab2ecc391770996191eba8e664559fc54978b9e03dfc1571e04d44"
     },
     {
       "path": "crates/codegraph-server/src/telemetry.rs",
@@ -4488,7 +4781,7 @@
     },
     {
       "path": "docs/adr/ADR-036-offline-index-and-report-cli.md",
-      "sha256": "9fba25219e611930c142d1c9d227e6b4167e2b8ef00fd82f818e3a1bad46a14f"
+      "sha256": "0caa1e5d1fbea029f37417bbdbe5ad44835f5929830fdad807aedde083116c93"
     },
     {
       "path": "docs/adr/ADR-037-declarative-architecture-rule-parameters.md",
@@ -4591,16 +4884,76 @@
       "sha256": "7e595494b7b157b85a4f1eeacc82bc34caf9ff9c9c01175b74e66b3e47938405"
     },
     {
+      "path": "docs/adr/ADR-062-brief-findings-context-and-budget.md",
+      "sha256": "d032064f79af93d3dbc9d287fa78e1f44c0aa48a10d80eba586cb34ae14f8454"
+    },
+    {
+      "path": "docs/adr/ADR-063-review-provenance-and-tree-equivalence.md",
+      "sha256": "6cdeb7403eb671ef91e219ddf2be9bb4c925f0a478644e6a97c75eb645fb4273"
+    },
+    {
+      "path": "docs/adr/ADR-064-architecture-rule-exceptions-and-source.md",
+      "sha256": "5e6ccf3daf8550e8bbf8de091c7a2cdec60a65ea62bc2a27d64f1f5c071870f1"
+    },
+    {
+      "path": "docs/adr/ADR-065-structural-snapshot-diff.md",
+      "sha256": "b947cee3bee28d3db2af69121e2b3d965d82f3a20be5660c11ade5384837e089"
+    },
+    {
+      "path": "docs/adr/ADR-066-review-cost-invalidation-and-report-retention.md",
+      "sha256": "cd6980dc39273c762a094ebc95a82be7f492b2941256b0481da0718d9b87fc92"
+    },
+    {
+      "path": "docs/adr/ADR-067-review-candidate-freeze.md",
+      "sha256": "94d3a44173a30bb8ae6da685075b24bdbc32710fa7cfb6939156e93df6f62394"
+    },
+    {
+      "path": "docs/adr/ADR-068-mcp-brief-report-closure.md",
+      "sha256": "7d639163425838ebb30b0b34d8306564b9d58d05e5117650156d30401f19645c"
+    },
+    {
+      "path": "docs/adr/ADR-069-human-attested-reads-writes.md",
+      "sha256": "f1980f0611d18602fafa781d2de1324fe942db63e664d47d15c23e92bddf875d"
+    },
+    {
+      "path": "docs/adr/ADR-070-persistent-graph-incremental-parse.md",
+      "sha256": "00fb68a7374a556facb9575719d5082d7a85b562faaea21d2431c52bf5f40c85"
+    },
+    {
+      "path": "docs/adr/ADR-071-internal-structure-maintenance.md",
+      "sha256": "4d8a180427e1f990aa5d0dacebafa5a0f8053228e8845b7fda36711a9775b4dd"
+    },
+    {
+      "path": "docs/adr/ADR-072-dual-era-mcp-bounded-read-surface.md",
+      "sha256": "cab9cd733fab1e38f31290dd49bddd6a5e2e947daa6db235e042d978c3e99ba0"
+    },
+    {
+      "path": "docs/adr/ADR-073-ci-exit-contract-and-surface-effects.md",
+      "sha256": "51ccbc78434c715c12ebae67c0f317945648d392fac38a484c6c789719fa9ae2"
+    },
+    {
+      "path": "docs/adr/ADR-074-named-principals-and-separation.md",
+      "sha256": "49a2e3743e9e53e4ff19a2ee1d36c08d0522c0b0e07a41a4a439c6263896bafc"
+    },
+    {
+      "path": "docs/adr/ADR-075-stored-execution-grants.md",
+      "sha256": "33229bcf2cdaa0f4089af08682d07deac5c1202581a3d2d869c0e3b6d6b4a210"
+    },
+    {
+      "path": "docs/adr/ADR-076-grant-lifetime-revocation-and-ai-credentials.md",
+      "sha256": "22d6386dce989c47c954921f604003ca3cf3423515f9dc3ac6df5b9c9e49c5a2"
+    },
+    {
       "path": "docs/adr/README.md",
-      "sha256": "af732cec0c1a1cdc2bfad80fd68b4a919c92a0e068fa4c017d0e770cf20cf62c"
+      "sha256": "8646f653e6ddbd4d1f53d981426e87a88df0edc7ce3392d97384891d70030ac2"
     },
     {
       "path": "docs/agent-rules/AGENTS.md",
-      "sha256": "fe29ed8f7b7caf34205149b0b99786f2ec51a252b9ce5548a8ebd97271f734c1"
+      "sha256": "e55442cf20ee41ab4d838744e2a235e2e187641cc53d6a2bebc4dfd9e6217888"
     },
     {
       "path": "docs/agent-rules/claude.md",
-      "sha256": "fe29ed8f7b7caf34205149b0b99786f2ec51a252b9ce5548a8ebd97271f734c1"
+      "sha256": "e55442cf20ee41ab4d838744e2a235e2e187641cc53d6a2bebc4dfd9e6217888"
     },
     {
       "path": "docs/agent-rules/README.md",
@@ -4608,7 +4961,7 @@
     },
     {
       "path": "docs/archmeld/acceptance/ACCEPTANCE.md",
-      "sha256": "ec517c376d8b8e53a885d0d7f3ef3e119e821d3fd6aa9c1a46c16eb5fba51e77"
+      "sha256": "b285f5b97228f31e4ea8bb383f2c15305845cccbdca30b4191a68ab2752fdb66"
     },
     {
       "path": "docs/archmeld/acceptance/fixtures/README.md",
@@ -4616,11 +4969,11 @@
     },
     {
       "path": "docs/archmeld/acceptance/requirements.json",
-      "sha256": "5be0af5ece9260e30d3d19aa1ca434c438fb7fa8cf45af17150b90cd877c0fa2"
+      "sha256": "97a2ccd97797df1ca477f76de8c35ccbf1d327693ceb926e3caafaf5c6de38db"
     },
     {
       "path": "docs/archmeld/acceptance/test-cases.json",
-      "sha256": "d5b5a4d448cdefa59ad43b93474af8531908883a7814a3465013ae564c107963"
+      "sha256": "dd0271e00ef44b8e3d68c5905794c22074b994a2ca8982aae5c1567654447b30"
     },
     {
       "path": "docs/archmeld/AGENTS.md",
@@ -4636,15 +4989,15 @@
     },
     {
       "path": "docs/archmeld/contracts/mcp-tools.json",
-      "sha256": "cee3bbdea1a24a6adbd832336ecdf37bd596777f606b2d1a8902e56ab2544057"
+      "sha256": "142da624deb1d4c0db661a0636924d891d05e422065c38ab3f121a208bd3b022"
     },
     {
       "path": "docs/archmeld/contracts/openapi.json",
-      "sha256": "864c4736d3ac1f0580177d55ce8e1ff15ab4baa40689462274887a55f761d9e0"
+      "sha256": "c36fb8a210b76de69298278f26cfaac84bd074eb0b7327c282ee38216fe83ddc"
     },
     {
       "path": "docs/archmeld/contracts/operation-coverage.json",
-      "sha256": "07a01142458e4e45d3339e143b0d02bafdf377f2b761f5c3e87478f2253a445a"
+      "sha256": "383e28023252c864c5fabb8a1606e03a6afa65a84e6d10f471f7f97b51fe84b3"
     },
     {
       "path": "docs/archmeld/contracts/README.md",
@@ -4664,7 +5017,7 @@
     },
     {
       "path": "docs/archmeld/contracts/schemas/archmeld.schema.json",
-      "sha256": "03323aaeade853534b8a5db3b95faf5ff3a79f756e001452aa828c9fcf2a447f"
+      "sha256": "348330afc701979d793104cab3f8145586162b499c52371917dfe39bc3a7068c"
     },
     {
       "path": "docs/archmeld/contracts/schemas/behavior-contract.schema.json",
@@ -4748,7 +5101,15 @@
     },
     {
       "path": "docs/archmeld/contracts/STORAGE_AND_TRANSACTION_MAP.md",
-      "sha256": "c15a3762e60a810f1fca0ff2d7032118abde193813fa22d43d3ea798ccfc0526"
+      "sha256": "6572d41ac3eb914f3c9f642bbe7fdf372d2f661d26237c3ea4fe904b97c34476"
+    },
+    {
+      "path": "docs/archmeld/contracts/surface-coverage.json",
+      "sha256": "7e4ee2a680ccd58aa2c8ca88926f7c9fa9d61ec227bcbe83902bad7917a51e26"
+    },
+    {
+      "path": "docs/archmeld/contracts/surface-effects.json",
+      "sha256": "048d94a0770a9abe92505be146249cfd4ecbede2a8f6b63dd50fb057a875b037"
     },
     {
       "path": "docs/archmeld/docs/00_BLUEPRINT.md",
@@ -4996,7 +5357,7 @@
     },
     {
       "path": "docs/archmeld/execution/work-items.json",
-      "sha256": "024b456fd4ce27bcffc2efa19fb5c5090fcd947390875b854c764982b1a77cec"
+      "sha256": "8185e654400bdfbe5efba01a2460c159c25552cb1266154c1d12451264196dd7"
     },
     {
       "path": "docs/archmeld/LICENSE",
@@ -5008,11 +5369,11 @@
     },
     {
       "path": "docs/archmeld/PACK_MANIFEST.json",
-      "sha256": "105610be2fbd79cd3f989b4eba470b25e1d0ca80ca74a0e4f61ed1be3d564752"
+      "sha256": "3db8067aa4b8bbe74bc6864dd36689c764ea6758d12f9ea89853be40376dcb40"
     },
     {
       "path": "docs/archmeld/PACKAGE_CONTENTS.md",
-      "sha256": "3bcd9a382f3bf59bb995ad6cf75cfeeca5d5cb21f2a84ab24f40f7f0ca99dd2d"
+      "sha256": "6e8949e68720ec835a1dc7a2c16efa663975505d6c02c9fc020fa61f91dd02f2"
     },
     {
       "path": "docs/archmeld/README.md",
@@ -5036,7 +5397,7 @@
     },
     {
       "path": "docs/archmeld/SHA256SUMS",
-      "sha256": "353bdc2ee8e2c14ce494e18a2cc7c1e29339a15c9b3cf7ecfa837da9c8e1290c"
+      "sha256": "68d29abd5aae68184180d1c5a9dd2695d4e06ed99e32c30318feaceba94b0e87"
     },
     {
       "path": "docs/archmeld/specs/INDEX.md",
@@ -5084,7 +5445,7 @@
     },
     {
       "path": "docs/archmeld/specs/S11_API_MCP_EVENTS.md",
-      "sha256": "c8000b35c86b68780f695461d7d6233e5cfbada448e56da656cad8c3420668e2"
+      "sha256": "43cf30af075351be59cb39e0dc30d71fdf5102465b78153e7a14ef2e9b931065"
     },
     {
       "path": "docs/archmeld/specs/S12_AGENT_CONTEXT_AND_INSTIGATOR.md",
@@ -5144,7 +5505,7 @@
     },
     {
       "path": "docs/archmeld/tooling/check_pack.py",
-      "sha256": "a0c7d350c4572ab5eaf9d4cbcf6361aa471076d11663a0dea1791382db261b90"
+      "sha256": "b371bb9595982bf6d2f54b82e2d9aa1155e5b61ec7c555dbaa4e9d5d8223325c"
     },
     {
       "path": "docs/archmeld/tooling/requirements-validation.txt",
@@ -5160,7 +5521,7 @@
     },
     {
       "path": "docs/archmeld-progress.md",
-      "sha256": "8ef8fb7d6436b2679b53106b18597ac94f1223532906e3b120cfcc4aa8442536"
+      "sha256": "1b3a5c4f5163c9193adc0a197408fd56851914cf95980d1c87c68c77a46263e3"
     },
     {
       "path": "docs/assessments/AOCI-CODE-2026-11-24.md",
@@ -5171,12 +5532,52 @@
       "sha256": "1d065cc0395411b0b5b55ef8139320c2b42d9c3f5a0a60b4e4a364c8e42a585a"
     },
     {
+      "path": "docs/assessments/DEBT-BASELINE-2026-11-28.json",
+      "sha256": "5d791c75ffbdefd29f014c2a170f99594a74b31f762dfe29f77d5c4f72c00e21"
+    },
+    {
       "path": "docs/assessments/E-EVIDENCE-COGNITION-PLAN-2026-11-24.md",
       "sha256": "1f1455f16a2f28dcd9a05ca6fe5b3598846d90eddae53af3f35790d49f013948"
     },
     {
+      "path": "docs/assessments/IMPLEMENTED-NOT-EXPOSED-2026-11-29.md",
+      "sha256": "0f19b5e98feb8c789672d6ccd1af87ee7c12e8625bb98ce2686cd8f8124b1337"
+    },
+    {
+      "path": "docs/assessments/PALIMPSEST-FEEDBACK-2026-11-28.md",
+      "sha256": "aee4d47295082cfda46191cddf1d2fb30fe29a281cecc4451e79323b210bd0d2"
+    },
+    {
+      "path": "docs/assessments/REA-CASE-STUDY-2026-11-29.md",
+      "sha256": "37c75dc953432d84cb794664394e538e1486a5a87ff8b7386a6a8764d1b89d76"
+    },
+    {
+      "path": "docs/assessments/READ-ONLY-SURFACE-REVIEW-2026-11-29.md",
+      "sha256": "d8e106d945fddd4287e63ac139d3f9f0e191fd00d0d6fd6a3c7d7c38a4213939"
+    },
+    {
+      "path": "docs/assessments/REVIEWER-STUDY-PROTOCOL-2026-11-28.md",
+      "sha256": "7e27364a3b231060ac6fe684c678ca89dad28bbc7a67814b0b2a494983913bc2"
+    },
+    {
       "path": "docs/assessments/SELF-ANALYSIS-COMPLEXITY-2026-11-27.md",
       "sha256": "67879116ce0c262cd8bcec51b22e5d96d1f2bf5660fbc65a67a69950e6e4439e"
+    },
+    {
+      "path": "docs/assessments/SELF-ARCHITECTURE-AUDIT-2026-11-28.md",
+      "sha256": "c9abb0b1b9989d53d8dd4a9c1d0facffd277e907f2484ba98c2461fa31114a0e"
+    },
+    {
+      "path": "docs/assessments/SURFACE-MAP-2026-11-28.md",
+      "sha256": "3027447dff7d1e571ee37b9c354389539eab0d4d9ae72aaa9cbc446139690650"
+    },
+    {
+      "path": "docs/assessments/SURFACE-PRACTICES-2026-11-28.md",
+      "sha256": "30d153f54cc4995be985602afad3bae992ba3ab4b976bbd2fd1a0a24121b7764"
+    },
+    {
+      "path": "docs/assessments/TOOL-ECOSYSTEM-PRACTICES-2026-11-29.md",
+      "sha256": "8dc605029e3214f36722210716f61059a029a033f7b6f9d70c1d761aa12aca28"
     },
     {
       "path": "docs/assessments/UPSTREAM-INTEGRATION-AND-UPDATES-2026-11-25.md",
@@ -5257,6 +5658,22 @@
     {
       "path": "docs/evidence/archive/2026-10-31-b030/B030-runtime-linkage.json",
       "sha256": "c8d1fbdae0b167fc364ff4df10f4078ede126b41da1f96577b6f35fce52ce5b4"
+    },
+    {
+      "path": "docs/evidence/artifact-architecture-2026-12-19/README.md",
+      "sha256": "c2b430ebb6e6ba2d1d0ab58daa9a17aa0e3a3de2c3615be6b333275f51650205"
+    },
+    {
+      "path": "docs/evidence/artifact-architecture-2026-12-19/RESULT.json",
+      "sha256": "3cb1fbb02a2430278120180dbc637a342fa93e15fc1d4ae38501154c7f703b4c"
+    },
+    {
+      "path": "docs/evidence/artifact-manifests-2026-12-19/README.md",
+      "sha256": "23e2e42aeb3d1b328bcc545d9b3b104b5805780073826880d52e7ef3d028264b"
+    },
+    {
+      "path": "docs/evidence/artifact-manifests-2026-12-19/RESULT.json",
+      "sha256": "f79510a468755d34a9243249369aa82b7536d32de0a69e33b4e247c84704f4fb"
     },
     {
       "path": "docs/evidence/b007-workbench.png",
@@ -5384,19 +5801,27 @@
     },
     {
       "path": "docs/evidence/B030-language-matrix.json",
-      "sha256": "9f55ae627f714730e258175e7e01b4a0ea58ae77fc96e16178ccd58cc53ed31d"
+      "sha256": "0d9deb156b7f7e1ef301c7747e07d022dfcf538c98b1adccce4ad87e1c50b4d5"
     },
     {
       "path": "docs/evidence/B030-medium-projects.json",
-      "sha256": "c85aba6a01216a082ab51fb61dbd4b5bda703dc3495197eb4edb67ce002f6ede"
+      "sha256": "d172ae163a1f8eed94752ff2ae2586fc4f4954d08dbdb461d48025a1f664a5c0"
     },
     {
       "path": "docs/evidence/B030-rename-apply.json",
-      "sha256": "5e7d4f099139db0af4a541342f2674fc02172a117984432b8fb39ac48a5fc68c"
+      "sha256": "73bc448205b7d092c02a76342ddce45913ac0568f2c634f771698bb180d80392"
     },
     {
       "path": "docs/evidence/B030-runtime-linkage.json",
-      "sha256": "f7e2b05c78c742695664c162207b8412e57431b7710917dfb842098ce3e19616"
+      "sha256": "26d00343a5752c3d6848b99c18dc3a03b0dd65131eb4ca9086872c498076770a"
+    },
+    {
+      "path": "docs/evidence/dotnet-path-cleanup-2026-12-02/README.md",
+      "sha256": "c52c88008e34bff024b38d8e97b1eeea52f2375ad522c5698317d232d7e2e552"
+    },
+    {
+      "path": "docs/evidence/dotnet-path-cleanup-2026-12-02/RESULT.json",
+      "sha256": "7efcb33c77134f34abdaea075f1b0d02718efe9c9d0499196cd180d3490f606c"
     },
     {
       "path": "docs/evidence/e1-map-check-2026-11-25/check-ok.err",
@@ -5675,6 +6100,26 @@
       "sha256": "c10ccfdac3d1588fc283ae79fc869ff6c4c29e7c11bab1a2f5787cafeae35e8c"
     },
     {
+      "path": "docs/evidence/full-lane-2026-11-28/LOG.txt",
+      "sha256": "dcf9843538e61eae9e20bc2137074f40bca30a19551f5e34a8474b7bbc59e73b"
+    },
+    {
+      "path": "docs/evidence/full-lane-2026-11-28/SUMMARY.json",
+      "sha256": "042875410395f7709583e659d56324e28d93a04bef2949ef4e88f5cd24e32cad"
+    },
+    {
+      "path": "docs/evidence/grant-lifecycle-2026-12-19/README.md",
+      "sha256": "725171afd3e9cebe2eb0d16745484c9da20fa4baf1a503e01dfa36235da95df2"
+    },
+    {
+      "path": "docs/evidence/grant-lifecycle-2026-12-19/RESULT.json",
+      "sha256": "7b54b6b8f379a6447b0161f9c522e298475eab27df53c3ec43388a22508549ac"
+    },
+    {
+      "path": "docs/evidence/i1-incremental-2026-11-28/RESULT.json",
+      "sha256": "1a22c62840be02a815f331eb82af4fa182bf4554be45e3fa07531c4aaca44cbc"
+    },
+    {
       "path": "docs/evidence/m1-onboarding-2026-11-11/brief-change.md",
       "sha256": "534e8e38610c39de4237f76ef545cb4b7235cca82887f7216e08b34a33a2cbf1"
     },
@@ -5875,6 +6320,10 @@
       "sha256": "ddf4c7407ab35e216d70d15679d9f21b834c5c26dfe9adb81be3fffc6ffdd0f0"
     },
     {
+      "path": "docs/evidence/perf-review-2026-11-28.json",
+      "sha256": "933c19076eaa4954d658f4e7b18f08369891dba1663da5f3e12fea3693e3a57d"
+    },
+    {
       "path": "docs/evidence/privacy-decoupling-2026-11-26/export-scan.json",
       "sha256": "07f23887bfe66725ba6db41db1a41d0651c87cc780675aa5fe71bc48c60b8e3b"
     },
@@ -6032,7 +6481,391 @@
     },
     {
       "path": "docs/evidence/README.md",
-      "sha256": "6a15bc15814b7f1bc6d9426495c47238affd9dabb4b651db6d95da8561c74576"
+      "sha256": "857768abcc6f788b94605b1b7fe490443fa5004d938e752dfafc25d27fa9001d"
+    },
+    {
+      "path": "docs/evidence/resource-budget-2026-12-11/README.md",
+      "sha256": "d7323a84bae125347cf5092970ff7845e54e2b9c946975b1557ef8521816ad2c"
+    },
+    {
+      "path": "docs/evidence/resource-budget-2026-12-11/RESULT.json",
+      "sha256": "c8d1530d585c2a1300941787db1b0cc95eac5065e0c0ee581a192172981091ef"
+    },
+    {
+      "path": "docs/evidence/resource-cleanup-2026-12-10/apply.log",
+      "sha256": "448b63678c3b6c27235691d37085766d93b69a2c5b069013a707147a5cf19111"
+    },
+    {
+      "path": "docs/evidence/resource-cleanup-2026-12-10/MANIFEST.json",
+      "sha256": "8b27f2300e3654d9f7be63eab5a56d748cc4435b9dc2d905ced3cf2524cea1f4"
+    },
+    {
+      "path": "docs/evidence/resource-cleanup-2026-12-10/README.md",
+      "sha256": "0b5d7c6a2ffbea7800bc4cd0347146c68014628ee0a1f946cb4a876badd9c551"
+    },
+    {
+      "path": "docs/evidence/resource-cleanup-2026-12-10/RESULT.json",
+      "sha256": "9f3ccd93d320ebde95e4ce68f901254a7965a89197db15cc084aa01057880a3f"
+    },
+    {
+      "path": "docs/evidence/resource-cleanup-2026-12-18/global/MANIFEST.json",
+      "sha256": "a6c0b259d8595eb532e270dfc10385bb7b9e683fcc38706bbb79d8b52e09436b"
+    },
+    {
+      "path": "docs/evidence/resource-cleanup-2026-12-18/global/RESULT.json",
+      "sha256": "83e174ffe7de130fea121745678095489fdb2c3c3ced6521c182b857bea96082"
+    },
+    {
+      "path": "docs/evidence/resource-cleanup-2026-12-18/legacy-target/MANIFEST.json",
+      "sha256": "199148bbd40ac5cd09866fd645128cc5d9a73b43bb3d5c15ef667fff536df857"
+    },
+    {
+      "path": "docs/evidence/resource-cleanup-2026-12-18/README.md",
+      "sha256": "c7493cb1f7ca388b8fcc9f64e42a96296df0f46a751c7fb7e6e3cad34a66fa07"
+    },
+    {
+      "path": "docs/evidence/resource-cleanup-2026-12-18/RESULT.json",
+      "sha256": "1d69116b9b5cbd341e6f03529c8b4102704fbe8d75af346a4266aaef664e6224"
+    },
+    {
+      "path": "docs/evidence/resource-cleanup-2026-12-18/target-fast-post-core/MANIFEST.json",
+      "sha256": "2ed8e3eb57f3e402ed87c7169f3dd74c3d8d755421bf2fd77b9279766e9d37d1"
+    },
+    {
+      "path": "docs/evidence/resource-cleanup-2026-12-18/target-fast-post-core/RESULT.json",
+      "sha256": "260c53c3496e67dce15b07b42fdff01aa8de3e7c0e52aa6e3bde889680d70122"
+    },
+    {
+      "path": "docs/evidence/resource-cleanup-2026-12-18/temp-loose/MANIFEST.json",
+      "sha256": "1c4e8fe9ba59a1b43fc52fb5cc34d684e8ae7d809d1569c27415ad279192dd6f"
+    },
+    {
+      "path": "docs/evidence/resource-closure-2026-12-19/lab.log",
+      "sha256": "365f020bfa9c73d3507e127245e93600d947be344c56709922df277be7f26507"
+    },
+    {
+      "path": "docs/evidence/resource-closure-2026-12-19/README.md",
+      "sha256": "eebc6f9403e9d2a31adb57df665280baf57adb7361d965527da94ff8b4aca103"
+    },
+    {
+      "path": "docs/evidence/resource-closure-2026-12-19/RESULT.json",
+      "sha256": "31ca3046a3fee0e20451af2dedbc422af24ab9bad6366b3b61c5d8f9915b77ad"
+    },
+    {
+      "path": "docs/evidence/resource-d4-2026-12-12/README.md",
+      "sha256": "5ea9ccbe7415559a456e0044f16081a0fbffb5372225454ab0e5266941a1cbc8"
+    },
+    {
+      "path": "docs/evidence/resource-optimization-2026-12-18/README.md",
+      "sha256": "ee2cbcd14114cc442388aea561ba5450bf87dd77f65d138d7bce95d12f1ae934"
+    },
+    {
+      "path": "docs/evidence/resource-optimization-2026-12-18/RESULT.json",
+      "sha256": "9a4c8118653add36122ab21fc01077e19719ca1ef8115450b5c80d8a3bfa7f14"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/key.json",
+      "sha256": "2ffd28fad709cf73037b7accc4143c6fd762581c35f7083078cc4fffe7e6aaba"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/PROTOCOL.md",
+      "sha256": "424109dbdbc153c9269cdcc18be55a0271735bf8de6f111261ee7f5cd49d6748"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/RESULT.md",
+      "sha256": "1399a919391a70b7402c164f4d157237a7e36f1846389b0ba17c1b8dae2e5d61"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-context-a/answer.json",
+      "sha256": "a59e2b3ccdaefc6445a8b8ade101a1562fee28710de0d68959e0d072d7e14e87"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-context-a/calls.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-context-a/edits.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-context-a/prompt.txt",
+      "sha256": "2b6fb374247e557ce86447ff74034b9369357ea55c94f9a9d24a2a10f9b23f5f"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-context-a/run.json",
+      "sha256": "fbfc3486f00954b21f62d4ce1d7141c3de3f6dec6efe53501dfbd36127f63cb4"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-context-a/shell.jsonl",
+      "sha256": "e25b996dedca2f99c1d35dc926f12d2b171345bbb01564bb7718374a87029dbc"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-context-b/answer.json",
+      "sha256": "d2c1cab91e59416bc0d9f6673fca4b7fcc426a0c4d111e3f855aaf2ba736444b"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-context-b/calls.jsonl",
+      "sha256": "c72e8232e61b19e18ecb1fac4848cae0e6540844a07976c59b0ed05a5c815e38"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-context-b/edits.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-context-b/prompt.txt",
+      "sha256": "34609db1059ad2caaf1e4240efce9b272917234672508ae4d72269cb43e3bb6a"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-context-b/run.json",
+      "sha256": "cb19f1612292730a247e55daacd99b5dfe974bce523d9650fa4f7e51728fc64f"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-context-b/shell.jsonl",
+      "sha256": "dceee6a899c5082735ef8a44032b4eed190c30672485c73379c7ee2275a4842f"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-gap-a/answer.json",
+      "sha256": "d1ecdf1da51ca3eb8f4a455c4657438d5d6d9de9e30eb6b51c6072308f337416"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-gap-a/calls.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-gap-a/edits.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-gap-a/prompt.txt",
+      "sha256": "b32a731ee327d10a68fb7a4026c61cea254a3db2f20d1dd447e01788294b828c"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-gap-a/run.json",
+      "sha256": "325b7163f67ac5691fb687b98e68fb670d88597ac2802d81a1113a086013eddf"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-gap-a/shell.jsonl",
+      "sha256": "5e6d2bf4ece7e1e8adcbdf10f6fe94e20024c5c9fbbfc0b30b1b585f620bf432"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-gap-b/answer.json",
+      "sha256": "eba2d85cb1bc8370ecb6234cd840363d700f48cc6297dc8a46e201926e663434"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-gap-b/calls.jsonl",
+      "sha256": "08d0de4083d2d3e50de288710b401b1cd15a5a3ac917b440c2fd64d8545d738e"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-gap-b/edits.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-gap-b/prompt.txt",
+      "sha256": "85aedea636e57974977b4a6abeb42a2d02f2c89e8ce578fb98ef119c6b82f0de"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-gap-b/run.json",
+      "sha256": "95156b4dbc12a376cf96174fdc08daeb11c245041dcea46db39b09d326218ab7"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-gap-b/shell.jsonl",
+      "sha256": "b2a5cfb9dbaa53599e0a0dcbe528e53bf2162b5c2a576a296ab337f2fa875659"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-move-a/answer.json",
+      "sha256": "07e9e65efda7fb6bbea76f3169b91904c0a17d33d6bdea40c7f4fb8b6da8370b"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-move-a/calls.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-move-a/edits.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-move-a/prompt.txt",
+      "sha256": "a9bc5eb3f228aac8be33c853f4e487bc24c078713043f96281ca76a1daef94af"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-move-a/run.json",
+      "sha256": "353406d8098f2fbd3926d32f714dcd265484d45ccae83f9db9c7079ae67f704c"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-move-a/shell.jsonl",
+      "sha256": "8e0eafcac60de271dc2cead0b194ab64f8cc233b418759d5dd8fdbf4a762d391"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-move-b/answer.json",
+      "sha256": "8c03ae81cc07986d76a905c74214c6ae906da0f3f1ee92d95059028b5518dba1"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-move-b/calls.jsonl",
+      "sha256": "7504ea42d12bd196724c0096b5e4b36f7af6d330dec4474d44dcbf4d3f0b070c"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-move-b/edits.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-move-b/prompt.txt",
+      "sha256": "3894dfb8769159d2c95cbd5efa6911ed4bee792d771616a1bd45c8ea1b5c1660"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-move-b/run.json",
+      "sha256": "f6d0ebf14f173f90ffd9a1eaa60bc6e59f50d553bafa22bca54e0a83e448224e"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-1-move-b/shell.jsonl",
+      "sha256": "242b46dbb7fe013b67c3e7d669c0bae9aa2d7630c2b3bfa830ea122f94b42dbb"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-context-a/answer.json",
+      "sha256": "63eb98489f2bc647450e4ef9a44afa5e09a57744f3a65c4a69de0ff4e2b46596"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-context-a/calls.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-context-a/edits.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-context-a/prompt.txt",
+      "sha256": "2b6fb374247e557ce86447ff74034b9369357ea55c94f9a9d24a2a10f9b23f5f"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-context-a/run.json",
+      "sha256": "03dff8cbfd93e402ac7f2e78cd7e2501b019a78dade74eefa0e33ae21654efb0"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-context-a/shell.jsonl",
+      "sha256": "f25cb52a09a30ec542cef208460f4365d4570856d9252f26e0fcfdd2e59c56b6"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-context-b/answer.json",
+      "sha256": "f3b46e980a1f85d6c83ac1cd5eb67665d09a93e4fbf0d1dae01b0b62cf5ec6c8"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-context-b/calls.jsonl",
+      "sha256": "df621909197584b351825061e6e057cc949cce15c4c94f39cbb57a8b6cecf414"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-context-b/edits.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-context-b/prompt.txt",
+      "sha256": "34609db1059ad2caaf1e4240efce9b272917234672508ae4d72269cb43e3bb6a"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-context-b/run.json",
+      "sha256": "9b0e96d6bdccc09a8f1d7a5c907475aeeb17d559f8c93123d7191198e8c1155e"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-context-b/shell.jsonl",
+      "sha256": "2437098ddd462d3faace91e7ca4d76cf102f27f4405a4dc360a41c8f865c3be7"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-gap-a/answer.json",
+      "sha256": "0a3589e4d93a9f594728091c89dc26a2cec1dde2a6200467e5fe933f02ae056c"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-gap-a/calls.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-gap-a/edits.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-gap-a/prompt.txt",
+      "sha256": "b32a731ee327d10a68fb7a4026c61cea254a3db2f20d1dd447e01788294b828c"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-gap-a/run.json",
+      "sha256": "9d4191848bea209b9d3ae1f7fec592d9a29d7c749adc2c0105fce4262cccf7f4"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-gap-a/shell.jsonl",
+      "sha256": "a3e4c1a13282834b6da4c64553d79e545850552acd9b09d4758315a35241be9c"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-gap-b/answer.json",
+      "sha256": "5c6341f1e2d67a10426853e350497b1738fb916608012a818bca5b780effff4d"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-gap-b/calls.jsonl",
+      "sha256": "316bac46a5586b9b8f1787d99481c9371bea083b134492d80025201e09546bcc"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-gap-b/edits.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-gap-b/prompt.txt",
+      "sha256": "85aedea636e57974977b4a6abeb42a2d02f2c89e8ce578fb98ef119c6b82f0de"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-gap-b/run.json",
+      "sha256": "d96c0c7f51d5ce2da1e27c61876a8475a364bf3a6f118a9ff6878f4cefc63660"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-gap-b/shell.jsonl",
+      "sha256": "05d82d710ef25da93a6fda7d6c49f833423bde007addd92ee7d2fbad67d4ec52"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-move-a/answer.json",
+      "sha256": "73053ffcb4861d51078b66853b7171b6bacc2fb2e313546e7b70f76ac62f7e66"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-move-a/calls.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-move-a/edits.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-move-a/prompt.txt",
+      "sha256": "a9bc5eb3f228aac8be33c853f4e487bc24c078713043f96281ca76a1daef94af"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-move-a/run.json",
+      "sha256": "67f46e7e15c03a33d57c1d231d12240cb099b45147168c59de8ab9c7db2ccdec"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-move-a/shell.jsonl",
+      "sha256": "e96d0a996e481f1356a5f1cd37d8d908b00d89369dbe34d7acc88a8d9e612d55"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-move-b/answer.json",
+      "sha256": "c15668999f7cc2516c45b9cfaceef63a341b866aa5d0e0fdb5a10ce4253d0941"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-move-b/calls.jsonl",
+      "sha256": "780a5a99958783fa805504f4b7dc567b907c99dd91876083f09417adbd376888"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-move-b/edits.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-move-b/prompt.txt",
+      "sha256": "3894dfb8769159d2c95cbd5efa6911ed4bee792d771616a1bd45c8ea1b5c1660"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-move-b/run.json",
+      "sha256": "c9138b2643c925286df22fd2e057defe2dca4e5ee15645773e050c0b2421a9ba"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/runs/reviewer-2-move-b/shell.jsonl",
+      "sha256": "827d90b69ff79e73a916eac75ff7fc5d06906a800f986215909fa50d9a546758"
+    },
+    {
+      "path": "docs/evidence/reviewer-pilot-2026-11-28/STATUS.json",
+      "sha256": "e4866723637c15e3695b3ec5d32acf4c224d33884e53c5b478e7a4ca359d4388"
     },
     {
       "path": "docs/evidence/self-analysis-2026-11-26/aggregates.txt",
@@ -6111,6 +6944,170 @@
       "sha256": "429a4bd0ced3c61b8dde6b34730b441b92a4d0a11d516b16264909da0891022b"
     },
     {
+      "path": "docs/evidence/self-analysis-2026-11-28/acceptance.json",
+      "sha256": "dc08c44ca74312b4ceb3176f2ce388156b831a3b094e2412b2fa74c05dd875a5"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28/COMMANDS.json",
+      "sha256": "b7c47ca91379fa099ef30f64c3937d39487e812d4ce00407529e678b73c80862"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28/index.stdout.json",
+      "sha256": "a62b41e1aaa011ae7063134e30ba634d017b2091eb74cdd133d9c9d690117073"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28/README.md",
+      "sha256": "0f384d03064bc06d543eef70a5f166a7a194ce01416dae572dbc7d8b4a676ae1"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28/RUN.json",
+      "sha256": "8735f46b69489ec6a12a95f8828da3355c728e5ccfa6dd63ba50d664ace6c075"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28/status.json",
+      "sha256": "7896c684b93e03220447fb826afb02d2cb36d1076fa8b0ce933602b02d9370fb"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-b/acceptance.json",
+      "sha256": "436d757ced486ea796c04127e09142ce66a988d711bf674a4b0759bf210d3706"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-b/acceptance.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-b/index.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-b/index.stdout.json",
+      "sha256": "ef6010bf45d528ea1423f4bafb4f3fa9c0cc2475b5e05f968a9bc2b796140984"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-b/RUN.json",
+      "sha256": "bed6e6ca7941f083e1c2edebd157697b5898195fe41887028a879c15e5c2a6b8"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-b/status.json",
+      "sha256": "bedea1ca680c460ef431a5d0d7208943e151b92ade9fd0a5e578d272f3cc6c0f"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-b/status.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-c/acceptance.json",
+      "sha256": "c246e613f7aeb31dacadd7b078a3c662c6a61830d8967ffecbfcc09c08929905"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-c/acceptance.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-c/index.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-c/index.stdout.json",
+      "sha256": "6bb3f0ae1d7134f91f5884d9614bbd81b99eceb80e0aa3b1ca5ef88f85fae475"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-c/RUN.json",
+      "sha256": "188d03e2a7cb8d7ddc8cce1466da09188d09a79ee8f997e9a0d149400c404a73"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-c/status.json",
+      "sha256": "6c0b62b16bafd7bab85dd4bd7fd9bbe699235f7ca2cbd12e40a75ce0b87cecc4"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-c/status.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-d/acceptance.json",
+      "sha256": "a54f92c02eb606b7f1a462d516332fa43833c5e8f2906aeb9e3b787e7cc0dea0"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-d/acceptance.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-d/index.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-d/index.stdout.json",
+      "sha256": "32ebdf9be7efba7bc4c4531c27d7d61d80fff39a2e25d8b734132281f4219730"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-d/RUN.json",
+      "sha256": "05a49f303a185a93fbe67ca8b20d7116361b72d066eb9ec298105561d4aa81fe"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-d/status.json",
+      "sha256": "878f5501000bbe9df9ee678319e5ccc21735dfa902316e1e72ac69ca2de5c866"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-d/status.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-e/acceptance.json",
+      "sha256": "e09652f96d174b1eef5e4cbb3d4c8984ac8eade5619da222724175241781cd41"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-e/acceptance.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-e/index.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-e/index.stdout.json",
+      "sha256": "b02d4bcecf1683ff07b9303005ad13c0dd4e18ffc2862621591b5fc87b8a2857"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-e/RUN.json",
+      "sha256": "f9dea85960e136786cc65ff637eed64402e092a2abaefaf1d71244fb58c2d0d6"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-e/status.json",
+      "sha256": "14d86ca0e745cc2eecbd4003f28669a103ee66130af1a5cd3aa353abfefe914b"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-e/status.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-f/acceptance.json",
+      "sha256": "a878a8c1ff9bdcab9672f384fed68102db1037e71e4eefee02f81b25908d133a"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-f/acceptance.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-f/index.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-f/index.stdout.json",
+      "sha256": "fb33855dcf13e6a0a5937d911f396d1e32407dadb72901c420b9166ac1403ff7"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-f/RUN.json",
+      "sha256": "9d796124fc648f6bc82e816d15b1de7083c5b80adff781d3ad92c38f8a538834"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-f/status.json",
+      "sha256": "0c149b242aa1bb1b8c6d8e74c2b1e34cadb6a827ab1dc4ffb2d871af43b448bc"
+    },
+    {
+      "path": "docs/evidence/self-analysis-2026-11-28-f/status.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
       "path": "docs/evidence/self-analysis-fix-2026-11-27/acceptance.json",
       "sha256": "783896f08a5a9855fb8ff6afe6afa20037d6bc689faa5406283afcadc6b6595a"
     },
@@ -6145,6 +7142,18 @@
     {
       "path": "docs/evidence/self-analysis-fix-2026-11-27/TIMINGS.json",
       "sha256": "aa8521f26037de599e8c4ff4a032ac56781edba44e39f216ecc15d8a472c11a1"
+    },
+    {
+      "path": "docs/evidence/storage-maintenance-2026-12-12/README.md",
+      "sha256": "824b52070f76ccc821bd3fe6e630735325bcc9992ad6a59290e38476fe7ef75b"
+    },
+    {
+      "path": "docs/evidence/storage-maintenance-2026-12-12/RESULT.json",
+      "sha256": "c1fd1fd188d0261ceb4d08938cf251e72bb3ca1da71e9f72d80c65218e1ea192"
+    },
+    {
+      "path": "docs/evidence/surface-closure-2026-11-29/RESULT.json",
+      "sha256": "6490d5cc08aab817539f6ccdb41b6e9769aa2b18c17aaafb98544cd51a1e95cc"
     },
     {
       "path": "docs/evidence/ui-import.json",
@@ -6384,15 +7393,15 @@
     },
     {
       "path": "docs/HANDOFF_CHECKLIST.md",
-      "sha256": "14a32a8aa9e6022d2fba64500d74ff086b605fbe6b07fb2dabea32a502636055"
+      "sha256": "6fbab6613000167998408158d105d195059743e0014466a6b85832b97213063b"
     },
     {
       "path": "docs/INDEX.md",
-      "sha256": "e31e21443842e99d090c081e0a22b56066a2ab69b72fa3972900e6303c5808cb"
+      "sha256": "385a5f933a97ccbe28a2c108cbcbb306940f52a8745ece225d13f5cf9cfeb5d7"
     },
     {
       "path": "docs/OPERATOR_GUIDE.md",
-      "sha256": "befffebd2b6d480f4c74a0b48a65c05de420b50232f7c2dcc62bec854da7395e"
+      "sha256": "5c733cda892e19c337274773c95e0594892af1a526fe6e2af8c729d3ea25417c"
     },
     {
       "path": "docs/release-evidence/ADAPTER-DRILL-2026-11-25.json",
@@ -6520,39 +7529,39 @@
     },
     {
       "path": "docs/release-evidence/B030-language-matrix.json",
-      "sha256": "9f55ae627f714730e258175e7e01b4a0ea58ae77fc96e16178ccd58cc53ed31d"
+      "sha256": "0d9deb156b7f7e1ef301c7747e07d022dfcf538c98b1adccce4ad87e1c50b4d5"
     },
     {
       "path": "docs/release-evidence/B030-medium-projects.json",
-      "sha256": "c85aba6a01216a082ab51fb61dbd4b5bda703dc3495197eb4edb67ce002f6ede"
+      "sha256": "d172ae163a1f8eed94752ff2ae2586fc4f4954d08dbdb461d48025a1f664a5c0"
     },
     {
       "path": "docs/release-evidence/B030-release.md",
-      "sha256": "6072d4e4d414ad1e246e7301e5b9c1a1ef6589e0c7702702a602d156c6cbb61e"
+      "sha256": "57875e9ac7a6ef11a8aac64223e10909d511f15b0dce1ba0175185c5eae89a5b"
     },
     {
       "path": "docs/release-evidence/B030-rename-apply.json",
-      "sha256": "5e7d4f099139db0af4a541342f2674fc02172a117984432b8fb39ac48a5fc68c"
+      "sha256": "73bc448205b7d092c02a76342ddce45913ac0568f2c634f771698bb180d80392"
     },
     {
       "path": "docs/release-evidence/B030-runtime-linkage.json",
-      "sha256": "f7e2b05c78c742695664c162207b8412e57431b7710917dfb842098ce3e19616"
+      "sha256": "26d00343a5752c3d6848b99c18dc3a03b0dd65131eb4ca9086872c498076770a"
     },
     {
       "path": "docs/release-evidence/B031-install-tests.json",
-      "sha256": "e3d90f8dcd83d53a2f0056de1574d299e7827bbd142731106239891f41cfffa1"
+      "sha256": "0c62c3e3cab7c506650566d9df6231eb06ecfbf341e81b1281bf5b1651423f38"
     },
     {
       "path": "docs/release-evidence/B031-release-notes.md",
-      "sha256": "d8934e10b69b9c354f7a2e4db253de1eeacd3ba3f0693601752fe30ee56ced7d"
+      "sha256": "e0739692ba6f3e532b62198ee15327abe1e9530417afceb96cb599d8abc145f5"
     },
     {
       "path": "docs/release-evidence/B031-upstream-delta.json",
-      "sha256": "a8d6fcad67463df05f243ce8af7a1678c7c66d828ed65cc47aadcb8298ae4422"
+      "sha256": "7eb9952a576552043ce7a1cc5329b51f38f7452d6b3c1218e258451a4f0b7e88"
     },
     {
       "path": "docs/release-evidence/B032-handoff.json",
-      "sha256": "4bc23d398204eb5312ad9675e75bc1a3c9eef5f12b937e6ac8fc9a8083e72955"
+      "sha256": "bbaea2cb4a485ca009c79e4b59f13ace99bbb69073068db4c9d500d8f5b83544"
     },
     {
       "path": "docs/release-evidence/CROSSREVIEW-2026-11-02.json",
@@ -6648,7 +7657,7 @@
     },
     {
       "path": "docs/REMAINING_BLOCKERS.md",
-      "sha256": "c119be3b01e7f39fd8355ed9de41bf4a7479aa55bec93a2b6fdc23f701c4fb66"
+      "sha256": "e2045ae7c778ff49507a9204efec7452a38a69957c0861f69774de2789f1e6be"
     },
     {
       "path": "docs/reviews/2026-11-02-cross-review-closure.md",
@@ -7156,11 +8165,11 @@
     },
     {
       "path": "PUBLIC_SNAPSHOT.md",
-      "sha256": "bb4e805844b5d837f37f45e9e0d835ada42ea6a07578f68501de09ae9c082ce9"
+      "sha256": "f042b3745fae6eb2f81061171f3e7204cfd41353f52f139c8d4dfdde322bfc95"
     },
     {
       "path": "README.md",
-      "sha256": "3195d510120fbc56b039df0efd98f693e3fbf8938dce95a52c77e693e5652e58"
+      "sha256": "8789c11d4fc89191b246882f2b75f04dc2e14895eb8d39015ca5c5bf7c064f3b"
     },
     {
       "path": "rust-toolchain.toml",
@@ -7220,7 +8229,7 @@
     },
     {
       "path": "toolchains.lock.json",
-      "sha256": "10428a699220f3f5b9ed753e73fd118525594a887d6fdf29e38d09a5d11ecd5c"
+      "sha256": "c5e4f483674fff81f0417c9e3cda947bff5a916d24e30d136bdfda6e745cb09e"
     },
     {
       "path": "tooling/b016_trace_evidence.py",
@@ -7252,11 +8261,27 @@
     },
     {
       "path": "tooling/build_helper.py",
-      "sha256": "f0c29fe65494fe0cb48a5089f3cbc65b33bac862ec1e9308e02032e23dc9a6e3"
+      "sha256": "e5453b7d55baa48b1a8af87aed63cdec3f0d88d146623b57ae658927d8eb1a37"
     },
     {
       "path": "tooling/cargo_test.py",
-      "sha256": "e8fca785af51e2e9bbb82423d5ad9c55821afd07da1d8ebb5fe2cd9bd2011aa3"
+      "sha256": "7cd0a09e413227ce04dadc8e1d7f146fed22af010f2605a70023998058ac0607"
+    },
+    {
+      "path": "tooling/check_architecture_debt.py",
+      "sha256": "387e934dd23709491de29aad8588883f7cea01efb03efe881f86a8cc5640e2e3"
+    },
+    {
+      "path": "tooling/check_surface_coverage.py",
+      "sha256": "7b4a9103f4979f9b19213223be15437ddcef10c4085027df6eb9dee0d46432c9"
+    },
+    {
+      "path": "tooling/check_surface_effects.py",
+      "sha256": "d61a8a7a47401d346359f00c427d3b905f2af397dc02521192b0c554f7b8a2b3"
+    },
+    {
+      "path": "tooling/clean_workspace.py",
+      "sha256": "712533928b10064ce58b89a1fd58fa5df7e3b4c47d258a99bc8aeaa2e753c5d8"
     },
     {
       "path": "tooling/codeboarding_static_probe.py",
@@ -7268,7 +8293,11 @@
     },
     {
       "path": "tooling/doctor.py",
-      "sha256": "13c86ad05e5f21c6712ef005e65ec05d4904ea0bee264f06ec538f09ae89e4a5"
+      "sha256": "ec9a63a9c0168f65adfa430272d318abde9f53092d1e959e7ffb28e468a69bf0"
+    },
+    {
+      "path": "tooling/dotnet_path.py",
+      "sha256": "c50699cbcc22a78ca232c98bb41eeb1fe95aca59a619e9c00b8e60de881c4e6a"
     },
     {
       "path": "tooling/e4a_grade.py",
@@ -7304,11 +8333,11 @@
     },
     {
       "path": "tooling/handoff_check.py",
-      "sha256": "68ecdd289ae940f1bc633bcb72b63927c87fc0b5134eba0d2cc77ed21b62bb64"
+      "sha256": "f4ebe920bfcf825ae56dd8c5b573dd339904762a1c912306f945583e2fe19f22"
     },
     {
       "path": "tooling/install_sccache.py",
-      "sha256": "ac759fccafafd087a4ed54d148fec63c83e408a95b060d274f66498bb673b2cf"
+      "sha256": "f24e478bb919c5b1825f6e92523c414348a831d87195312355a56a324e73108a"
     },
     {
       "path": "tooling/link_probe.py",
@@ -7316,11 +8345,11 @@
     },
     {
       "path": "tooling/lock_toolchains.py",
-      "sha256": "cd1f7cf80383d041ce09b421a9ae9bda0254373f6f3a7164fa03f13c52842adb"
+      "sha256": "c9664bc1648940c78784980c9f447da8422f921fdab048dcf88e5003a742271d"
     },
     {
       "path": "tooling/package_release.py",
-      "sha256": "5d4b9c92cff783211e15b610bc755cc802f0baa73a51a24b662982b3808a4dd5"
+      "sha256": "3a56274387fb00eb3a43e352496ac8c14580d1e12d062c449b2f0bcbf4b6077f"
     },
     {
       "path": "tooling/perfetto_probe.cc",
@@ -7328,7 +8357,7 @@
     },
     {
       "path": "tooling/portable_env.py",
-      "sha256": "ff25674098fac9ec1f1b58bee4202543e077157fa8c86de923513499d8ebcad4"
+      "sha256": "09c1e71c25d32d9ecfa4f3357604003a0f0b7ef7ed4ede4c9802e41068415246"
     },
     {
       "path": "tooling/public_snapshot.py",
@@ -7336,7 +8365,7 @@
     },
     {
       "path": "tooling/public_snapshot_policy.json",
-      "sha256": "f1131633dc3e1751967a56ff868db35f972e30ffaa4a8d91fd8dc2739d91dc4d"
+      "sha256": "be0b0ff0cef9bea9593e9864167d2d61cecade4488cede2d78ccd8357a67e456"
     },
     {
       "path": "tooling/publication_guard.py",
@@ -7344,19 +8373,27 @@
     },
     {
       "path": "tooling/README.md",
-      "sha256": "83b9d352da47207e4143662299ffe79886e4c06f8180d005cf6cbdd1ede17f4c"
+      "sha256": "87d221492b35bf656d9d983b3f3c2504e4b9125f6afceafe5d2648ab98bf513e"
     },
     {
       "path": "tooling/reseal_pack.py",
-      "sha256": "eb638a8fa726f979adc102b687c4741253888dafd2a05c517572c227e18c41f7"
+      "sha256": "2ab00093a0cd8ec61e13e01151a3f955739d7df96008698ab3b751fcf570f8ef"
+    },
+    {
+      "path": "tooling/reviewer_pilot.py",
+      "sha256": "4b584cf975f1673c8529efaec814c5dfd60a599dfbbc1405876caabdf5c21c51"
     },
     {
       "path": "tooling/rocksdb_cache.py",
-      "sha256": "254d53821808496b75cb6cb17d6e4599033e10707f1477f8debbff85252c530d"
+      "sha256": "8091f8ecdecbf0808bf873fe468e4d270053b63a919a17400a596e716b52b5b7"
     },
     {
       "path": "tooling/self_analysis_acceptance.py",
       "sha256": "62196b31bf689582a1796caaf8feaff1f601a95229c940e7fd80451016697f4c"
+    },
+    {
+      "path": "tooling/self_analysis_run.py",
+      "sha256": "cc06b083114428edd11b2f9e1c4229f6ea02101c64a5d7c4de93ab5761a9f7b4"
     },
     {
       "path": "tooling/test_common.py",
@@ -7364,7 +8401,7 @@
     },
     {
       "path": "tooling/test_lane.py",
-      "sha256": "4277ac702f03439e04ba2226675921979025852162f166f9a6fd9acbbffc605c"
+      "sha256": "a16f61c1d627510e0ed171801fbf1bda0e363517012e83fe43b210cb946a68d2"
     },
     {
       "path": "tooling/test_portable_env.py",
@@ -7380,7 +8417,7 @@
     },
     {
       "path": "tooling/test_release.py",
-      "sha256": "ae6047463f9cb2d500d9121423d4b88f6fedaa1c7894f3884b8a0771186146a2"
+      "sha256": "81c1f8f3e8de6a747d9493249277d63d0f47686a270d42149d48214848ab0d02"
     },
     {
       "path": "tooling/test_upstream.py",
@@ -7401,6 +8438,10 @@
     {
       "path": "tooling/verify_b030_evidence.py",
       "sha256": "5241fcaca25627807065c6c7a79412d329444f34f5a97fb5a7fb9c815ec813c4"
+    },
+    {
+      "path": "tooling/verify_incremental_index.py",
+      "sha256": "369acc169558b15ef071c1c1f8c7d345985299ac883e1bb5176d440679da0755"
     },
     {
       "path": "upstream-probes/real-export/archmeld-core-2.ndjson",

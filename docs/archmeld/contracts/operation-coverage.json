@@ -470,6 +470,131 @@
       "acceptance_tests": [
         "AT015"
       ]
+    },
+    {
+      "operation_id": "readSourceFile",
+      "method": "POST",
+      "path": "/v1/source/file",
+      "owner_task": "B006",
+      "acceptance_tests": [
+        "AT015",
+        "AT016",
+        "AT073"
+      ]
+    },
+    {
+      "operation_id": "checkArchitecture",
+      "method": "POST",
+      "path": "/v1/architectures/{architecture_id}/check",
+      "owner_task": "B018",
+      "acceptance_tests": [
+        "AT040",
+        "AT041",
+        "AT075"
+      ]
+    },
+    {
+      "operation_id": "checkArchitectureDiff",
+      "method": "POST",
+      "path": "/v1/architectures/{architecture_id}/diff",
+      "owner_task": "B018",
+      "acceptance_tests": [
+        "AT040",
+        "AT041",
+        "AT075"
+      ]
+    },
+    {
+      "operation_id": "checkMap",
+      "method": "POST",
+      "path": "/v1/map/check",
+      "owner_task": "F10",
+      "acceptance_tests": [
+        "AT015"
+      ]
+    },
+    {
+      "operation_id": "changesetDiff",
+      "method": "GET",
+      "path": "/v1/changesets/{changeset_id}/diff",
+      "owner_task": "B020",
+      "acceptance_tests": [
+        "AT044",
+        "AT045"
+      ]
+    },
+    {
+      "operation_id": "listReviewReports",
+      "method": "GET",
+      "path": "/v1/review-reports",
+      "owner_task": "F10",
+      "acceptance_tests": [
+        "AT015"
+      ]
+    },
+    {
+      "operation_id": "getReviewReport",
+      "method": "GET",
+      "path": "/v1/review-reports/{report_id}",
+      "owner_task": "F10",
+      "acceptance_tests": [
+        "AT015"
+      ]
+    },
+    {
+      "operation_id": "getInvestigation",
+      "method": "GET",
+      "path": "/v1/investigations/{investigation_id}",
+      "owner_task": "B017",
+      "acceptance_tests": [
+        "AT038",
+        "AT039",
+        "AT076"
+      ]
+    },
+    {
+      "operation_id": "listAccessAudit",
+      "method": "GET",
+      "path": "/v1/audit/access",
+      "owner_task": "B028",
+      "acceptance_tests": [
+        "AT061",
+        "AT062",
+        "AT063"
+      ]
+    },
+    {
+      "operation_id": "issueExecutionGrant",
+      "method": "POST",
+      "path": "/v1/grants",
+      "owner_task": "B028",
+      "acceptance_tests": [
+        "AT061",
+        "AT062",
+        "AT063"
+      ]
+    },
+    {
+      "operation_id": "listExecutionGrants",
+      "method": "GET",
+      "path": "/v1/grants",
+      "owner_task": "B028",
+      "acceptance_tests": [
+        "AT061",
+        "AT062",
+        "AT063"
+      ]
+    },
+    {
+      "operation_id": "revokeExecutionGrant",
+      "method": "POST",
+      "path": "/v1/grants/{grant_id}/revoke",
+      "owner_task": "B028",
+      "acceptance_tests": [
+        "AT061",
+        "AT062",
+        "AT063"
+      ]
     }
   ]
 }

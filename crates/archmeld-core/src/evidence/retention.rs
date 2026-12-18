@@ -16,6 +16,12 @@ use crate::store::{validate, Store};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+/// Default capture-time policy. Reference-guarded retention removes only
+/// snapshots outside the newest N that no plan/claim/architecture/pin/etc.
+/// still needs; an explicit `retention_config` row can override both values.
+pub const DEFAULT_KEEP_SNAPSHOTS: i64 = 10;
+pub const DEFAULT_AUTO_PRUNE: bool = true;
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RetentionConfigRequest {
@@ -40,11 +46,6 @@ fn default_true() -> bool {
     true
 }
 
-fn short_hash(identity: &str) -> String {
-    let digest = hash::digest_bytes(identity.as_bytes());
-    let hex = digest.strip_prefix("sha256:").unwrap_or(&digest);
-    hex[..32].to_string()
-}
 
 /// Persist a project's count-based snapshot retention policy. The policy never
 /// deletes by itself; capture-time pruning only runs when `auto_prune` is on.
@@ -94,11 +95,20 @@ pub fn retention_status(store: &Store, project_id: &str) -> Result<Value> {
         (project_id,),
         |row| row.get(0),
     )?;
+    let effective_keep = config.map(|value| value.0).unwrap_or(DEFAULT_KEEP_SNAPSHOTS);
+    let effective_auto = config
+        .map(|value| value.1 == 1)
+        .unwrap_or(DEFAULT_AUTO_PRUNE);
     Ok(json!({
         "project_id": project_id,
         "configured": config.is_some(),
         "keep_snapshots": config.map(|value| value.0),
         "auto_prune": config.map(|value| value.1 == 1),
+        "default_keep_snapshots": DEFAULT_KEEP_SNAPSHOTS,
+        "default_auto_prune": DEFAULT_AUTO_PRUNE,
+        "effective_keep_snapshots": effective_keep,
+        "effective_auto_prune": effective_auto,
+        "policy_source": if config.is_some() { "configured" } else { "default" },
         "snapshot_count": snapshots,
         "snapshot_pins": pins,
     }))
@@ -122,7 +132,10 @@ pub fn prune_snapshots(store: &mut Store, raw: &Value) -> Result<Value> {
             |row| row.get(0),
         )
         .ok();
-    let keep = request.keep_snapshots.or(configured).unwrap_or(10);
+    let keep = request
+        .keep_snapshots
+        .or(configured)
+        .unwrap_or(DEFAULT_KEEP_SNAPSHOTS);
     if !(1..=100_000).contains(&keep) {
         return Err(CoreError::invalid("keep_snapshots must be 1..=100000"));
     }
@@ -141,10 +154,11 @@ pub(crate) fn auto_prune(store: &mut Store, project_id: &str) -> Result<Option<V
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .ok();
-    let Some((keep, auto)) = config else {
-        return Ok(None);
+    let (keep, auto) = match config {
+        Some((keep, auto)) => (keep, auto == 1),
+        None => (DEFAULT_KEEP_SNAPSHOTS, DEFAULT_AUTO_PRUNE),
     };
-    if auto != 1 {
+    if !auto {
         return Ok(None);
     }
     prune_with(store, project_id, keep, false, "automatic").map(Some)
@@ -225,7 +239,7 @@ fn prune_with(
     let mut retained = Vec::new();
     for (snapshot_id, created_at, manifest) in snapshots.iter().skip(keep as usize) {
         let reasons = retention_references(store, project_id, snapshot_id)?;
-        let counts = snapshot_row_counts(store, project_id, snapshot_id);
+        let counts = snapshot_row_counts(store, project_id, snapshot_id)?;
         if reasons.is_empty() {
             candidates.push(json!({
                 "snapshot_id": snapshot_id,
@@ -245,84 +259,35 @@ fn prune_with(
     }
     let mut deleted = Vec::new();
     if !dry_run {
-        let tx = store.conn.transaction()?;
         for candidate in &candidates {
             let snapshot_id = candidate["snapshot_id"].as_str().unwrap_or("");
             let counts = &candidate["counts"];
-            // Child rows first, snapshot row last. The snapshot manifest
-            // artifact stays in the CAS until a separate GC pass proves it is
-            // unreferenced.
-            tx.execute(
-                "DELETE FROM relation_evidence WHERE project_id=?1 AND snapshot_id=?2",
-                (project_id, snapshot_id),
-            )?;
-            tx.execute(
-                "DELETE FROM relations WHERE project_id=?1 AND snapshot_id=?2",
-                (project_id, snapshot_id),
-            )?;
-            tx.execute(
-                "DELETE FROM backend_mappings WHERE project_id=?1 AND snapshot_id=?2",
-                (project_id, snapshot_id),
-            )?;
-            tx.execute(
-                "DELETE FROM diagnostics WHERE project_id=?1 AND snapshot_id=?2",
-                (project_id, snapshot_id),
-            )?;
-            tx.execute(
-                "DELETE FROM evidence WHERE project_id=?1 AND snapshot_id=?2",
-                (project_id, snapshot_id),
-            )?;
-            tx.execute(
-                "DELETE FROM staging_relation_evidence WHERE project_id=?1 AND snapshot_id=?2",
-                (project_id, snapshot_id),
-            )?;
-            tx.execute(
-                "DELETE FROM staging_relations WHERE project_id=?1 AND snapshot_id=?2",
-                (project_id, snapshot_id),
-            )?;
-            tx.execute(
-                "DELETE FROM staging_evidence WHERE project_id=?1 AND snapshot_id=?2",
-                (project_id, snapshot_id),
-            )?;
-            tx.execute(
-                "DELETE FROM staging_entities WHERE project_id=?1 AND snapshot_id=?2",
-                (project_id, snapshot_id),
-            )?;
-            tx.execute(
-                "DELETE FROM staging_diagnostics WHERE project_id=?1 AND snapshot_id=?2",
-                (project_id, snapshot_id),
-            )?;
-            tx.execute(
-                "DELETE FROM run_batches WHERE project_id=?1 AND snapshot_id=?2",
-                (project_id, snapshot_id),
-            )?;
-            tx.execute(
-                "DELETE FROM generations WHERE project_id=?1 AND snapshot_id=?2",
-                (project_id, snapshot_id),
-            )?;
-            tx.execute(
-                "DELETE FROM files WHERE project_id=?1 AND snapshot_id=?2",
-                (project_id, snapshot_id),
-            )?;
-            tx.execute(
-                "DELETE FROM snapshots WHERE project_id=?1 AND snapshot_id=?2",
-                (project_id, snapshot_id),
-            )?;
+            // One transaction per candidate: a FK failure on one snapshot must
+            // not roll back every other candidate.
+            let tx = store.conn.transaction()?;
+            delete_snapshot_rows(&tx, project_id, snapshot_id)
+                .map_err(|error| CoreError::Storage(format!("retention {snapshot_id}: {error}")))?;
+            tx.commit()?;
             deleted.push(json!({
                 "snapshot_id": snapshot_id,
                 "counts": counts,
             }));
         }
+        store.invalidate_graph_cache();
         let run_id = format!(
             "retention.{}",
-            short_hash(&format!(
-                "{}:{}:{}:{}:{}",
-                project_id,
-                keep,
-                mode,
-                dry_run,
-                crate::store::now_unix()
-            ))
+            hash::short_bytes(
+                format!(
+                    "{}:{}:{}:{}:{}",
+                    project_id,
+                    keep,
+                    mode,
+                    dry_run,
+                    crate::store::now_unix()
+                )
+                .as_bytes(),
+                32,
+            )
         );
         let details = json!({
             "kept": kept,
@@ -332,25 +297,37 @@ fn prune_with(
             "event_log_pruned": false,
             "note": "events are notifications; they are pruned through the separate event-retention watermark",
         });
-        tx.execute(
-            "INSERT INTO retention_runs
-             (project_id,run_id,mode,keep_snapshots,kept_count,candidate_count,
-              deleted_count,details_json,created_at)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-            (
-                project_id,
-                &run_id,
-                mode,
-                keep,
-                kept.len() as i64,
-                candidates.len() as i64,
-                deleted.len() as i64,
-                hash::canonical_json(&details)
-                    .map_err(|err| CoreError::invalid(format!("retention details: {err}")))?,
-                crate::store::now_unix(),
-            ),
-        )?;
-        tx.commit()?;
+        // A no-op automatic pass (still within keep_snapshots) should not add
+        // one audit row per capture. Explicit/manual runs and automatic runs
+        // that evaluated or deleted candidates stay recorded.
+        let record_run =
+            mode != "automatic" || !candidates.is_empty() || !retained.is_empty() || !deleted.is_empty();
+        if record_run {
+            let tx = store.conn.transaction()?;
+            tx.execute(
+                "INSERT INTO retention_runs
+                 (project_id,run_id,mode,keep_snapshots,kept_count,candidate_count,
+                  deleted_count,details_json,created_at)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+                (
+                    project_id,
+                    &run_id,
+                    mode,
+                    keep,
+                    kept.len() as i64,
+                    candidates.len() as i64,
+                    deleted.len() as i64,
+                    hash::canonical_json(&details)
+                        .map_err(|err| CoreError::invalid(format!("retention details: {err}")))?,
+                    crate::store::now_unix(),
+                ),
+            )?;
+            tx.commit()?;
+        }
+        if !deleted.is_empty() {
+            let _ = store.checkpoint(true);
+            let _ = store.reclaim_free_pages();
+        }
     }
     Ok(json!({
         "project_id": project_id,
@@ -368,6 +345,61 @@ fn prune_with(
         "whole_tree_reset": false,
         "event_log_pruned": false,
     }))
+}
+
+fn delete_snapshot_rows(
+    tx: &rusqlite::Transaction<'_>,
+    project_id: &str,
+    snapshot_id: &str,
+) -> Result<()> {
+    // Drop evidence-owned artifact refs before the evidence rows. Otherwise
+    // GC still treats every deleted snapshot's export blob as a live root and
+    // the bytes can never be reclaimed.
+    tx.execute(
+        "DELETE FROM artifact_refs
+         WHERE owner_type='evidence'
+           AND owner_id IN (
+               SELECT evidence_id FROM evidence
+               WHERE project_id=?1 AND snapshot_id=?2
+           )",
+        (project_id, snapshot_id),
+    )?;
+    // Segment-backed snapshots own their manifest/chunks/evidence artifacts
+    // through the snapshot owner ref; drop them together with the snapshot.
+    tx.execute(
+        "DELETE FROM artifact_refs WHERE owner_type='snapshot' AND owner_id=?1",
+        (snapshot_id,),
+    )?;
+    // Child rows first, snapshot row last. The snapshot manifest artifact
+    // stays in the CAS until a separate GC pass proves it is unreferenced.
+    for table in [
+        "relation_evidence",
+        "relations",
+        "backend_mappings",
+        "diagnostics",
+        "evidence",
+        "staging_relation_evidence",
+        "staging_relations",
+        "staging_evidence",
+        "staging_entities",
+        "staging_diagnostics",
+        "run_batches",
+        "generations",
+        "entities",
+        "snapshot_graphs",
+        "index_runs",
+        "files",
+    ] {
+        tx.execute(
+            &format!("DELETE FROM {table} WHERE project_id=?1 AND snapshot_id=?2"),
+            (project_id, snapshot_id),
+        )?;
+    }
+    tx.execute(
+        "DELETE FROM snapshots WHERE project_id=?1 AND snapshot_id=?2",
+        (project_id, snapshot_id),
+    )?;
+    Ok(())
 }
 
 fn retention_references(
@@ -417,7 +449,15 @@ fn retention_references(
             "drift_report",
         ),
         (
-            "SELECT 1 FROM evidence WHERE project_id=?1 AND snapshot_id=?2",
+            "SELECT 1 FROM review_reports WHERE project_id=?1 AND (base_snapshot_id=?2 OR candidate_snapshot_id=?2)",
+            "review_report",
+        ),
+        // Derived syntax evidence is re-created with the snapshot; it must not
+        // pin every indexed snapshot forever. Human/semantic/model evidence
+        // remains a retention reference unless the snapshot is otherwise
+        // released.
+        (
+            "SELECT 1 FROM evidence WHERE project_id=?1 AND snapshot_id=?2 AND kind != 'syntax'",
             "evidence",
         ),
         (
@@ -441,7 +481,19 @@ fn retention_references(
     {
         reasons.push("active_import".to_string());
     } else if probe(
-        "SELECT 1 FROM run_batches WHERE project_id=?1 AND snapshot_id=?2 AND is_final=0",
+        // A successfully published multi-batch generation keeps its earlier
+        // is_final=0 batch rows for provenance. Only batches without a
+        // published generation indicate an unfinished import.
+        "SELECT 1 FROM run_batches rb
+         WHERE rb.project_id=?1 AND rb.snapshot_id=?2 AND rb.is_final=0
+           AND NOT EXISTS (
+               SELECT 1 FROM generations g
+               WHERE g.project_id=rb.project_id
+                 AND g.snapshot_id=rb.snapshot_id
+                 AND g.adapter_id=rb.adapter_id
+                 AND g.run_id=rb.run_id
+                 AND g.status='published'
+           )",
     )? {
         reasons.push("active_import".to_string());
     } else {
@@ -466,7 +518,8 @@ fn retention_references(
     Ok(reasons)
 }
 
-fn snapshot_row_counts(store: &Store, project_id: &str, snapshot_id: &str) -> Value {
+fn snapshot_row_counts(store: &Store, project_id: &str, snapshot_id: &str) -> Result<Value> {
+    let counts = store.published_counts(project_id, snapshot_id)?;
     let count = |table: &str| -> i64 {
         store
             .conn
@@ -477,13 +530,13 @@ fn snapshot_row_counts(store: &Store, project_id: &str, snapshot_id: &str) -> Va
             )
             .unwrap_or(0)
     };
-    json!({
+    Ok(json!({
         "files": count("files"),
-        "entities": count("entities"),
-        "relations": count("relations"),
-        "evidence": count("evidence"),
-        "diagnostics": count("diagnostics"),
+        "entities": counts.entities,
+        "relations": counts.relations,
+        "evidence": counts.evidence,
+        "diagnostics": counts.diagnostics,
         "generations": count("generations"),
         "run_batches": count("run_batches"),
-    })
+    }))
 }

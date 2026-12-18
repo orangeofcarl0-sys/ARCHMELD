@@ -201,15 +201,180 @@ fn entity_filter_clause(request: &QueryRequest) -> String {
     clause
 }
 
+fn like_contains(haystack: &str, needle: &str) -> bool {
+    haystack
+        .to_ascii_lowercase()
+        .contains(&needle.to_ascii_lowercase())
+}
+
+fn entity_matches_filters(entity: &Value, request: &QueryRequest) -> bool {
+    let kind = entity["kind"].as_str().unwrap_or("");
+    let role = entity["role"].as_str().unwrap_or("");
+    if !request.entity_kinds.is_empty()
+        && !request
+            .entity_kinds
+            .iter()
+            .any(|allowed| allowed.as_str() == kind)
+    {
+        return false;
+    }
+    if !request.entity_roles.is_empty()
+        && !request
+            .entity_roles
+            .iter()
+            .any(|allowed| allowed.as_str() == role)
+    {
+        return false;
+    }
+    if request
+        .exclude_entity_kinds
+        .iter()
+        .any(|excluded| excluded.as_str() == kind)
+    {
+        return false;
+    }
+    if request
+        .exclude_entity_roles
+        .iter()
+        .any(|excluded| excluded.as_str() == role)
+    {
+        return false;
+    }
+    true
+}
+
+fn entity_kind_order(kind: &str) -> u8 {
+    match kind {
+        "type" => 0,
+        "symbol" => 1,
+        "file" => 2,
+        "module" => 3,
+        "external" => 4,
+        _ => 5,
+    }
+}
+
+fn producer_resolution_allowed(value: Option<&str>, minimum: crate::store::ProducerResolution) -> bool {
+    let Some(value) = value else {
+        return false;
+    };
+    let allowed: &[&str] = match minimum {
+        crate::store::ProducerResolution::NameMatch => {
+            &["name_match", "cross_file_resolution", "direct"]
+        }
+        crate::store::ProducerResolution::CrossFileResolution => {
+            &["cross_file_resolution", "direct"]
+        }
+        crate::store::ProducerResolution::Direct => &["direct"],
+        crate::store::ProducerResolution::Declared => &["declared"],
+    };
+    allowed.contains(&value)
+}
+
+fn entity_matches_query(entity: &Value, request: &QueryRequest) -> bool {
+    if !entity_matches_filters(entity, request) {
+        return false;
+    }
+    let qualified = entity["qualified_name"].as_str().unwrap_or("");
+    if request.kind == QueryKind::Text {
+        if like_contains(qualified, &request.query) {
+            return true;
+        }
+        for key in ["language", "kind", "role"] {
+            if like_contains(entity[key].as_str().unwrap_or(""), &request.query) {
+                return true;
+            }
+        }
+        serde_json::to_string(entity)
+            .map(|text| like_contains(&text, &request.query))
+            .unwrap_or(false)
+    } else {
+        like_contains(qualified, &request.query)
+    }
+}
+
 fn search(
     store: &Store,
     request: &QueryRequest,
     query_digest: &str,
     offset: u64,
 ) -> Result<Value> {
+    let (entities, total) = if let Some(reader) =
+        store.graph_reader(&request.project_id, &request.snapshot_id)?
+    {
+        let limit = request.max_nodes as usize;
+        let mut matched: Vec<Value> = Vec::new();
+        reader.for_each_entity(|_, entity| {
+            if entity_matches_query(&entity, request) {
+                matched.push(entity);
+            }
+            Ok(())
+        })?;
+        matched.sort_by(|left, right| {
+            let left_kind = entity_kind_order(left["kind"].as_str().unwrap_or(""));
+            let right_kind = entity_kind_order(right["kind"].as_str().unwrap_or(""));
+            left_kind.cmp(&right_kind).then_with(|| {
+                left["id"]
+                    .as_str()
+                    .unwrap_or("")
+                    .cmp(right["id"].as_str().unwrap_or(""))
+            })
+        });
+        let total = matched.len() as u64;
+        let entities = matched
+            .into_iter()
+            .skip(offset as usize)
+            .take(limit)
+            .collect();
+        (entities, total)
+    } else if let Some(graph) =
+        store.graph_snapshot(&request.project_id, &request.snapshot_id)?
+    {
+        let limit = request.max_nodes as usize;
+        let mut matched: Vec<Value> = graph
+            .entities
+            .values()
+            .filter(|entity| {
+                if !entity_matches_filters(entity, request) {
+                    return false;
+                }
+                let qualified = entity["qualified_name"].as_str().unwrap_or("");
+                if request.kind == QueryKind::Text {
+                    if like_contains(qualified, &request.query) {
+                        return true;
+                    }
+                    for key in ["language", "kind", "role"] {
+                        if like_contains(entity[key].as_str().unwrap_or(""), &request.query) {
+                            return true;
+                        }
+                    }
+                    serde_json::to_string(entity)
+                        .map(|text| like_contains(&text, &request.query))
+                        .unwrap_or(false)
+                } else {
+                    like_contains(qualified, &request.query)
+                }
+            })
+            .cloned()
+            .collect();
+        matched.sort_by(|left, right| {
+            let left_kind = entity_kind_order(left["kind"].as_str().unwrap_or(""));
+            let right_kind = entity_kind_order(right["kind"].as_str().unwrap_or(""));
+            left_kind
+                .cmp(&right_kind)
+                .then_with(|| left["id"].as_str().unwrap_or("").cmp(right["id"].as_str().unwrap_or("")))
+        });
+        let total = matched.len() as u64;
+        let entities = matched
+            .into_iter()
+            .skip(offset as usize)
+            .take(limit)
+            .collect();
+        (entities, total)
+    } else {
     let pattern = format!("%{}%", escape_like(&request.query));
     let columns = if request.kind == QueryKind::Text {
-        "qualified_name LIKE ?3 ESCAPE '\\' OR payload_json LIKE ?3 ESCAPE '\\'"
+        "qualified_name LIKE ?3 ESCAPE '\\' OR payload_json LIKE ?3 ESCAPE '\\' OR language LIKE ?3 ESCAPE '\\' OR kind LIKE ?3 ESCAPE '\\' OR role LIKE ?3 ESCAPE '\\'"
     } else {
         "qualified_name LIKE ?3 ESCAPE '\\'"
     };
@@ -224,7 +389,8 @@ fn search(
     let limit = request.max_nodes as i64;
     let offset_i = offset as i64;
     let sql = format!(
-        "SELECT payload_json FROM entities
+        "SELECT entity_id, config_digest, kind, language, qualified_name, external, role, payload_json
+         FROM entities
          WHERE project_id=?1 AND snapshot_id=?2 AND ({columns}){filters}
          ORDER BY CASE kind
              WHEN 'type' THEN 0
@@ -244,15 +410,38 @@ fn search(
             limit,
             offset_i,
         ),
-        |row| row.get::<_, String>(0),
+        |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, String>(4)?,
+                row.get::<_, i64>(5)?,
+                row.get::<_, String>(6)?,
+                row.get::<_, String>(7)?,
+            ))
+        },
     )?;
     let mut entities = Vec::new();
     for row in rows {
-        let payload: Value = serde_json::from_str(&row?)
-            .map_err(|err| CoreError::Storage(format!("entity payload corrupt: {err}")))?;
-        entities.push(payload);
+        let (entity_id, config_digest, kind, language, qualified_name, external, role, stored) =
+            row?;
+        entities.push(crate::store::payload::decode_entity_payload(
+            &request.project_id,
+            &request.snapshot_id,
+            &entity_id,
+            &config_digest,
+            &kind,
+            &language,
+            &qualified_name,
+            external,
+            &role,
+            &stored,
+        )?);
     }
-    let total = total.max(0) as u64;
+    (entities, total.max(0) as u64)
+    };
     let returned = entities.len() as u64;
     let has_more = offset + returned < total;
     let mut warnings = vec![if request.kind == QueryKind::Text {
@@ -543,21 +732,52 @@ pub(crate) fn entity_spans_for_path(
         serde_json::to_string(path)
             .map_err(|error| CoreError::Storage(format!("source path marker: {error}")))?
     );
+    if let Some(reader) = store.graph_reader(project_id, snapshot_id)? {
+        let mut spans = BTreeSet::new();
+        reader.for_each_entity(|entity_id, payload| {
+            for anchor in payload["anchors"].as_array().into_iter().flatten() {
+                if anchor["path"].as_str() != Some(path) {
+                    continue;
+                }
+                if let (Some(first), Some(last)) =
+                    (anchor["line_start"].as_u64(), anchor["line_end"].as_u64())
+                {
+                    spans.insert((entity_id.to_string(), first, last));
+                }
+            }
+            Ok(())
+        })?;
+        return Ok(spans.into_iter().collect());
+    }
+    if let Some(graph) = store.graph_snapshot(project_id, snapshot_id)? {
+        let mut spans = BTreeSet::new();
+        for (entity_id, payload) in &graph.entities {
+            for anchor in payload["anchors"].as_array().into_iter().flatten() {
+                if anchor["path"].as_str() != Some(path) {
+                    continue;
+                }
+                if let (Some(first), Some(last)) =
+                    (anchor["line_start"].as_u64(), anchor["line_end"].as_u64())
+                {
+                    spans.insert((entity_id.clone(), first, last));
+                }
+            }
+        }
+        return Ok(spans.into_iter().collect());
+    }
     let pattern = format!("%{}%", escape_like(&marker));
     let mut statement = store.conn.prepare(
-        "SELECT payload_json FROM entities
+        "SELECT entity_id, payload_json FROM entities
          WHERE project_id=?1 AND snapshot_id=?2 AND payload_json LIKE ?3 ESCAPE '\\'",
     )?;
     let rows = statement.query_map((project_id, snapshot_id, &pattern), |row| {
-        row.get::<_, String>(0)
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
     })?;
     let mut spans = BTreeSet::new();
     for row in rows {
-        let payload: Value = serde_json::from_str(&row?)
+        let (entity_id, stored) = row?;
+        let payload: Value = serde_json::from_str(&stored)
             .map_err(|error| CoreError::Storage(format!("entity payload corrupt: {error}")))?;
-        let Some(entity_id) = payload["id"].as_str() else {
-            continue;
-        };
         for anchor in payload["anchors"].as_array().into_iter().flatten() {
             if anchor["path"].as_str() != Some(path) {
                 continue;
@@ -565,7 +785,7 @@ pub(crate) fn entity_spans_for_path(
             if let (Some(first), Some(last)) =
                 (anchor["line_start"].as_u64(), anchor["line_end"].as_u64())
             {
-                spans.insert((entity_id.to_string(), first, last));
+                spans.insert((entity_id.clone(), first, last));
             }
         }
     }
@@ -992,6 +1212,133 @@ fn load_edges_with_cap(
         .iter()
         .map(|kind| kind.as_str().to_string())
         .collect();
+    if let Some(reader) = store.graph_reader(&request.project_id, &request.snapshot_id)? {
+        let needs_entity_filter = !request.entity_roles.is_empty()
+            || !request.entity_kinds.is_empty()
+            || !request.exclude_entity_roles.is_empty()
+            || !request.exclude_entity_kinds.is_empty();
+        let mut edges = Vec::new();
+        let truncated = std::cell::Cell::new(false);
+        let mut consider = |relation: Value| -> Result<bool> {
+            let kind = relation["kind"].as_str().unwrap_or("");
+            if !kinds.is_empty() && !kinds.iter().any(|item| item == kind) {
+                return Ok(false);
+            }
+            if needs_entity_filter {
+                let source_id = relation["source_id"].as_str().unwrap_or("");
+                let target_id = relation["target_id"].as_str().unwrap_or("");
+                let source = store.get_entity(&request.project_id, &request.snapshot_id, source_id)?;
+                let target = store.get_entity(&request.project_id, &request.snapshot_id, target_id)?;
+                let (Some(source), Some(target)) = (source, target) else {
+                    return Ok(false);
+                };
+                if !entity_matches_filters(&source, request)
+                    || !entity_matches_filters(&target, request)
+                {
+                    return Ok(false);
+                }
+            }
+            if let Some(minimum) = request.min_producer_resolution {
+                if !producer_resolution_allowed(relation["producer_resolution"].as_str(), minimum) {
+                    return Ok(false);
+                }
+            }
+            if request.require_call_site
+                && relation["call_site"].get("line").and_then(Value::as_u64).is_none()
+            {
+                return Ok(false);
+            }
+            if edges.len() >= cap {
+                truncated.set(true);
+                return Ok(false);
+            }
+            edges.push(EdgeRow {
+                relation_id: relation["id"].as_str().unwrap_or("").to_string(),
+                source: relation["source_id"].as_str().unwrap_or("").to_string(),
+                target: relation["target_id"].as_str().unwrap_or("").to_string(),
+                kind: kind.to_string(),
+                payload: relation,
+            });
+            Ok(true)
+        };
+        reader.for_each_relation(|_, relation| {
+            if !truncated.get() {
+                consider(relation)?;
+            }
+            Ok(())
+        })?;
+        if !truncated.get() {
+            for relation in store.overlay_relations(&request.project_id, &request.snapshot_id)? {
+                if !truncated.get() {
+                    consider(relation)?;
+                }
+            }
+        }
+        return Ok(EdgeScan { edges, truncated: truncated.get() });
+    }
+    if let Some(graph) = store.graph_snapshot(&request.project_id, &request.snapshot_id)? {
+        let needs_entity_filter = !request.entity_roles.is_empty()
+            || !request.entity_kinds.is_empty()
+            || !request.exclude_entity_roles.is_empty()
+            || !request.exclude_entity_kinds.is_empty();
+        let mut edges = Vec::new();
+        let mut truncated = false;
+        for relation in graph.relations.values() {
+            let kind = relation["kind"].as_str().unwrap_or("");
+            if !kinds.is_empty() && !kinds.iter().any(|item| item == kind) {
+                continue;
+            }
+            if needs_entity_filter {
+                let source_id = relation["source_id"].as_str().unwrap_or("");
+                let target_id = relation["target_id"].as_str().unwrap_or("");
+                let (Some(source), Some(target)) =
+                    (graph.entities.get(source_id), graph.entities.get(target_id))
+                else {
+                    continue;
+                };
+                if !entity_matches_filters(source, request) || !entity_matches_filters(target, request) {
+                    continue;
+                }
+                // Inclusion filters require both endpoints; exclusion filters
+                // also reject when either endpoint is excluded.
+                if !request.entity_kinds.is_empty() || !request.entity_roles.is_empty() {
+                    if !entity_matches_filters(source, request)
+                        || !entity_matches_filters(target, request)
+                    {
+                        continue;
+                    }
+                }
+            }
+            if let Some(minimum) = request.min_producer_resolution {
+                if !producer_resolution_allowed(
+                    relation["producer_resolution"].as_str(),
+                    minimum,
+                ) {
+                    continue;
+                }
+            }
+            if request.require_call_site
+                && relation["call_site"]
+                    .get("line")
+                    .and_then(Value::as_u64)
+                    .is_none()
+            {
+                continue;
+            }
+            if edges.len() >= cap {
+                truncated = true;
+                break;
+            }
+            edges.push(EdgeRow {
+                relation_id: relation["id"].as_str().unwrap_or("").to_string(),
+                source: relation["source_id"].as_str().unwrap_or("").to_string(),
+                target: relation["target_id"].as_str().unwrap_or("").to_string(),
+                kind: kind.to_string(),
+                payload: relation.clone(),
+            });
+        }
+        return Ok(EdgeScan { edges, truncated });
+    }
     let limit = cap.saturating_add(1);
     let mut joins = String::new();
     let mut extra = String::new();
@@ -1069,7 +1416,7 @@ fn load_edges_with_cap(
     let (sql, params) = if kinds.is_empty() {
         (
             format!(
-                "SELECT r.relation_id, r.source_id, r.target_id, r.kind, r.payload_json
+                "SELECT r.relation_id, r.source_id, r.target_id, r.kind, r.config_digest, r.basis, r.resolution, r.payload_json
                  FROM relations r{joins}
                  WHERE r.project_id=?1 AND r.snapshot_id=?2{extra}
                  ORDER BY r.relation_id LIMIT {limit}"
@@ -1082,7 +1429,7 @@ fn load_edges_with_cap(
         params.extend(kinds.iter().cloned());
         (
             format!(
-                "SELECT r.relation_id, r.source_id, r.target_id, r.kind, r.payload_json
+                "SELECT r.relation_id, r.source_id, r.target_id, r.kind, r.config_digest, r.basis, r.resolution, r.payload_json
                  FROM relations r{joins}
                  WHERE r.project_id=?1 AND r.snapshot_id=?2 AND r.kind IN ({}){extra}
                  ORDER BY r.relation_id LIMIT {limit}",
@@ -1099,18 +1446,40 @@ fn load_edges_with_cap(
             row.get::<_, String>(2)?,
             row.get::<_, String>(3)?,
             row.get::<_, String>(4)?,
+            row.get::<_, String>(5)?,
+            row.get::<_, String>(6)?,
+            row.get::<_, String>(7)?,
         ))
     })?;
     let mut edges = Vec::new();
     let mut truncated = false;
     for row in rows {
-        let (relation_id, source, target, kind, payload_json) = row?;
+        let (
+            relation_id,
+            source,
+            target,
+            kind,
+            config_digest,
+            basis,
+            resolution,
+            payload_json,
+        ) = row?;
         if edges.len() >= cap {
             truncated = true;
             break;
         }
-        let payload: Value = serde_json::from_str(&payload_json)
-            .map_err(|err| CoreError::Storage(format!("relation payload corrupt: {err}")))?;
+        let payload = crate::store::payload::decode_relation_payload(
+            &request.project_id,
+            &request.snapshot_id,
+            &relation_id,
+            &config_digest,
+            &source,
+            &target,
+            &kind,
+            &basis,
+            &resolution,
+            &payload_json,
+        )?;
         edges.push(EdgeRow {
             relation_id,
             source,
@@ -1128,20 +1497,47 @@ fn load_entity(
     snapshot_id: &str,
     entity_id: &str,
 ) -> Result<Option<Value>> {
-    let payload: Option<String> = store
+    if let Some(reader) = store.graph_reader(project_id, snapshot_id)? {
+        if let Some(value) = reader.entity(entity_id)? {
+            return Ok(Some(value));
+        }
+    } else if let Some(graph) = store.graph_snapshot(project_id, snapshot_id)? {
+        return Ok(graph.entities.get(entity_id).cloned());
+    }
+    let row: Option<(String, String, String, String, String, i64, String)> = store
         .conn
         .query_row(
-            "SELECT payload_json FROM entities WHERE project_id=?1 AND snapshot_id=?2 AND entity_id=?3",
+            "SELECT payload_json, config_digest, kind, language, qualified_name, external, role
+             FROM entities WHERE project_id=?1 AND snapshot_id=?2 AND entity_id=?3",
             (project_id, snapshot_id, entity_id),
-            |row| row.get(0),
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                    row.get(5)?,
+                    row.get(6)?,
+                ))
+            },
         )
         .ok();
-    payload
-        .map(|text| {
-            serde_json::from_str(&text)
-                .map_err(|err| CoreError::Storage(format!("entity payload corrupt: {err}")))
-        })
-        .transpose()
+    row.map(|(stored, config, kind, language, qualified_name, external, role)| {
+        crate::store::payload::decode_entity_payload(
+            project_id,
+            snapshot_id,
+            entity_id,
+            &config,
+            &kind,
+            &language,
+            &qualified_name,
+            external,
+            &role,
+            &stored,
+        )
+    })
+    .transpose()
 }
 
 fn load_evidence_for(
@@ -1160,21 +1556,58 @@ fn load_evidence_for(
             }
         }
     }
+    if let Some(reader) = store.graph_reader(project_id, snapshot_id)? {
+        let mut evidence = Vec::new();
+        for id in (&ids).iter() {
+            if let Some(value) = store.overlay_evidence(project_id, snapshot_id, id)? {
+                evidence.push(value);
+            } else if let Some(value) = reader.evidence(id)? {
+                evidence.push(value);
+            }
+        }
+        return Ok(evidence);
+    }
+    if let Some(graph) = store.graph_snapshot(project_id, snapshot_id)? {
+        let mut evidence = Vec::new();
+        for id in ids {
+            if let Some(value) = graph.evidence.get(&id) {
+                evidence.push(value.clone());
+            }
+        }
+        return Ok(evidence);
+    }
     let mut evidence = Vec::new();
     for id in ids {
-        let payload: Option<String> = store
+        let row: Option<(String, String, String, String, String, String)> = store
             .conn
             .query_row(
-                "SELECT payload_json FROM evidence WHERE project_id=?1 AND snapshot_id=?2 AND evidence_id=?3",
+                "SELECT payload_json, config_digest, kind, artifact_digest, coverage_json, freshness
+                 FROM evidence WHERE project_id=?1 AND snapshot_id=?2 AND evidence_id=?3",
                 (project_id, snapshot_id, &id),
-                |row| row.get(0),
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                        row.get(5)?,
+                    ))
+                },
             )
             .ok();
-        if let Some(text) = payload {
-            evidence.push(
-                serde_json::from_str(&text)
-                    .map_err(|err| CoreError::Storage(format!("evidence payload corrupt: {err}")))?,
-            );
+        if let Some((stored, config, kind, artifact, coverage, freshness)) = row {
+            evidence.push(crate::store::payload::decode_evidence_payload(
+                project_id,
+                snapshot_id,
+                &id,
+                &config,
+                &kind,
+                &artifact,
+                &coverage,
+                &freshness,
+                &stored,
+            )?);
         }
     }
     Ok(evidence)

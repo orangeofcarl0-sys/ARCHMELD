@@ -35,12 +35,21 @@ pub fn temp_root() -> PathBuf {
 
 pub fn tempdir(prefix: &str) -> tempfile::TempDir {
     let root = temp_root();
-    let _ = fs::create_dir_all(&root);
+    fs::create_dir_all(&root).unwrap_or_else(|error| {
+        panic!(
+            "create ARCHMELD temp root {}: {error}; set ARCHMELD_TEMP to a writable directory",
+            root.display()
+        )
+    });
     tempfile::Builder::new()
         .prefix(prefix)
         .tempdir_in(&root)
-        .or_else(|_| tempfile::tempdir())
-        .expect("create test tempdir")
+        .unwrap_or_else(|error| {
+            panic!(
+                "create test tempdir under {}: {error}; set ARCHMELD_TEMP to a writable directory",
+                root.display()
+            )
+        })
 }
 
 pub fn tools_root() -> Option<PathBuf> {
@@ -182,6 +191,45 @@ pub fn tool_env(home_dir: &Path) -> Vec<(String, String)> {
             home_dir.join("AppData/Local").to_string_lossy().to_string(),
         ),
     ]
+}
+
+/// The .NET SDK registers `<DOTNET_CLI_HOME>/.dotnet/tools` in the user's
+/// persistent PATH on first run. Tests give the SDK a throwaway home, so every
+/// such run leaks one entry that outlives the temp directory and eventually
+/// overflows PATH. This guard disables that registration.
+pub fn dotnet_path_guard() -> (String, String) {
+    (
+        "DOTNET_ADD_GLOBAL_TOOLS_TO_PATH".to_string(),
+        "false".to_string(),
+    )
+}
+
+/// The only supported way for a test to point the .NET CLI at a temporary
+/// home. `DOTNET_CLI_HOME` must never be set without the PATH guard; a source
+/// check in `dotnet_path_guard.rs` enforces that no test constructs the pair
+/// by hand.
+pub fn dotnet_cli_env(home: &Path) -> Vec<(String, String)> {
+    vec![
+        (
+            "DOTNET_CLI_HOME".to_string(),
+            home.to_string_lossy().into_owned(),
+        ),
+        dotnet_path_guard(),
+    ]
+}
+
+/// Append the guard unless the caller already supplied it. Every command
+/// runner in the language tests goes through this, including `dotnet --version`
+/// probes that use the real home.
+pub fn with_dotnet_path_guard(env: &[(String, String)]) -> Vec<(String, String)> {
+    let mut guarded = env.to_vec();
+    if !guarded
+        .iter()
+        .any(|(key, _)| key == "DOTNET_ADD_GLOBAL_TOOLS_TO_PATH")
+    {
+        guarded.push(dotnet_path_guard());
+    }
+    guarded
 }
 
 fn rust_channel() -> Option<String> {

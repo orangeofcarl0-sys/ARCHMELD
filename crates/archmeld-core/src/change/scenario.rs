@@ -9,6 +9,7 @@
 //! `unknown` unless a capture adapter measured it.
 
 use crate::error::{CoreError, Result};
+use crate::grants::CancelWatcher;
 use crate::store::{validate, Store};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
@@ -23,6 +24,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const MAX_STREAM: usize = 4 * 1024 * 1024;
 const PROCESS_AUDIT_INTERVAL: Duration = Duration::from_millis(500);
+const CANCEL_GRACE: Duration = Duration::from_millis(2_000);
 const ALLOWED_ENV: &[&str] = &[
     "PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "TEMP", "TMP",
     "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "NUMBER_OF_PROCESSORS",
@@ -236,6 +238,10 @@ pub fn prepare_scenario(
             grant.reason
         )));
     }
+    let abort_project = spec.project_id.clone();
+    let abort_run = spec.run_id.clone();
+    let mut registered = false;
+    let prepared = (|| -> Result<PreparedScenario> {
     let mode = spec
         .sandbox
         .as_ref()
@@ -254,6 +260,15 @@ pub fn prepare_scenario(
     if let Some(request) = &request {
         request.validate(mode)?;
     }
+    store.start_scenario_run(
+        &spec.project_id,
+        &spec.run_id,
+        &spec.snapshot_id,
+        &spec.config_digest,
+        &grant.grant_id,
+        crate::store::now_unix(),
+    )?;
+    registered = true;
     let scope_project = crate::sandbox::sanitize_id(&spec.project_id);
     let scope_owner = crate::sandbox::sanitize_id(&spec.run_id);
     let scope = [
@@ -351,6 +366,12 @@ pub fn prepare_scenario(
         materialized,
         container,
     })
+    })();
+    if prepared.is_err() && registered {
+        let _ = store.abort_scenario_run(&abort_project, &abort_run, "failed");
+        let _ = store.discard_prepared_scenario_run(&abort_project, &abort_run);
+    }
+    prepared
 }
 
 /// Run the prepared command without touching the Store. Cleanup of containers
@@ -436,6 +457,18 @@ pub fn finalize_scenario(store: &mut Store, outcome: ScenarioOutcome) -> Result<
     } = outcome;
     let stdout_digest = store.put_blob(&capture.stdout, "text/plain")?;
     let stderr_digest = store.put_blob(&capture.stderr, "text/plain")?;
+    if let Some(root) = sandbox_detail["root"].as_str() {
+        let retained = sandbox_detail["retained"].as_bool().unwrap_or(false);
+        let expires = retained
+            .then(|| crate::store::default_retained_expiry(crate::store::now_unix()));
+        let _ = store.settle_working_copy(
+            "scenario_sandbox",
+            std::path::Path::new(root),
+            retained,
+            retained.then_some("scenario failed; retained for inspection"),
+            expires,
+        );
+    }
     let completion = capture.completion;
     let manifest = json!({
         "project_id": spec.project_id, "run_id": spec.run_id,
@@ -459,11 +492,16 @@ pub fn finalize_scenario(store: &mut Store, outcome: ScenarioOutcome) -> Result<
         "stdout": {"digest": stdout_digest, "size": capture.stdout.len(), "truncated": capture.stdout_truncated},
         "stderr": {"digest": stderr_digest, "size": capture.stderr.len(), "truncated": capture.stderr_truncated},
     });
-    store.conn.execute(
-        "INSERT INTO scenario_runs (project_id,run_id,snapshot_id,config_digest,manifest_json,exit_code,timed_out,stdout_digest,stderr_digest,created_at)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
-        (&spec.project_id, &spec.run_id, &spec.snapshot_id, &spec.config_digest, manifest.to_string(),
-         capture.exit_code, if capture.timed_out {1} else {0}, &stdout_digest, &stderr_digest, crate::store::now_unix()))?;
+    store.finish_scenario_run(
+        &spec.project_id,
+        &spec.run_id,
+        &manifest.to_string(),
+        capture.exit_code,
+        capture.timed_out,
+        &stdout_digest,
+        &stderr_digest,
+        completion,
+    )?;
     Ok(manifest)
 }
 
@@ -474,8 +512,28 @@ pub fn run_scenario_with_cancel(
     cancel: Option<&AtomicBool>,
 ) -> Result<Value> {
     let prepared = prepare_scenario(store, spec.clone(), grant.clone())?;
-    let outcome = execute_prepared(prepared, cancel)?;
-    finalize_scenario(store, outcome)
+    let outcome_result = if let Some(cancel) = cancel {
+        execute_prepared(prepared, Some(cancel))
+    } else {
+        let owned = Arc::new(AtomicBool::new(false));
+        let watcher = CancelWatcher::spawn(
+            store.state_root(),
+            &spec.project_id,
+            "scenario",
+            &spec.run_id,
+            owned.clone(),
+        );
+        let result = execute_prepared(prepared, Some(owned.as_ref()));
+        watcher.stop();
+        result
+    };
+    match outcome_result {
+        Ok(outcome) => finalize_scenario(store, outcome),
+        Err(error) => {
+            let _ = store.abort_scenario_run(&spec.project_id, &spec.run_id, "failed");
+            Err(error)
+        }
+    }
 }
 
 /// Read a previously recorded scenario run by project and run id.
@@ -595,8 +653,19 @@ pub fn run_command_capture(
             None if cancel.is_some_and(|flag| flag.load(Ordering::SeqCst)) => {
                 cancelled = true;
                 audit.refresh(root_pid, started_instant);
-                cleanup.extend(terminate_tree(root_pid, &mut child, &mut audit));
-                exit_code = child.wait()?.code();
+                cleanup.extend(graceful_terminate_tree(root_pid));
+                let grace_deadline = Instant::now() + CANCEL_GRACE;
+                let status = loop {
+                    if let Some(status) = child.try_wait()? {
+                        break status;
+                    }
+                    if Instant::now() >= grace_deadline {
+                        cleanup.extend(terminate_tree(root_pid, &mut child, &mut audit));
+                        break child.wait()?;
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                };
+                exit_code = status.code();
                 break;
             }
             None if Instant::now() >= deadline => {
@@ -652,6 +721,56 @@ pub fn run_command_capture(
         finished_ms: unix_ms(finished),
         wall_ms: started_instant.elapsed().as_millis() as i64,
     })
+}
+
+
+/// Best-effort cooperative termination before the hard process-tree kill.
+/// A process that exits during the grace period keeps the graceful attempt in
+/// the audit; one that ignores it falls through to `terminate_tree`.
+fn graceful_terminate_tree(root_pid: u32) -> Vec<Value> {
+    let mut results = Vec::new();
+    #[cfg(windows)]
+    {
+        let status = Command::new("taskkill")
+            .args(["/PID", &root_pid.to_string(), "/T"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        results.push(json!({
+            "pid": root_pid,
+            "method": "taskkill /T",
+            "result": match status {
+                Ok(status) if status.success() => "terminated".to_string(),
+                Ok(status) => format!("taskkill_exit_{:?}", status.code()),
+                Err(error) => format!("taskkill_error: {error}"),
+            }
+        }));
+    }
+    #[cfg(unix)]
+    {
+        let status = Command::new("kill")
+            .args(["-TERM", "--", &format!("-{root_pid}")])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        results.push(json!({
+            "pid": root_pid,
+            "method": "kill -TERM process group",
+            "result": match status {
+                Ok(status) if status.success() => "terminated".to_string(),
+                Ok(status) => format!("kill_exit_{:?}", status.code()),
+                Err(error) => format!("kill_error: {error}"),
+            }
+        }));
+    }
+    if !cfg!(windows) && !cfg!(unix) {
+        results.push(json!({
+            "pid": root_pid,
+            "method": "graceful termination unavailable",
+            "result": "unsupported",
+        }));
+    }
+    results
 }
 
 fn terminate_tree(

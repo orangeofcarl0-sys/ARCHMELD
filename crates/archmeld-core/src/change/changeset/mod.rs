@@ -384,17 +384,13 @@ pub fn create_changeset(store: &mut Store, raw: &Value) -> Result<Value> {
     )?;
     let result = serde_json::to_string(&payload)
         .map_err(|err| CoreError::Storage(format!("changeset encode: {err}")))?;
-    store.conn.execute(
-        "INSERT INTO idempotency
-         (project_id,operation,idempotency_key,request_digest,status_code,result_json,created_at)
-         VALUES (?1,'createChangeSet',?2,?3,200,?4,?5)",
-        (
-            &request.project_id,
-            &request.idempotency_key,
-            &digest,
-            &result,
-            crate::store::now_unix(),
-        ),
+    store.idempotency_put_raw(
+        &request.project_id,
+        "createChangeSet",
+        &request.idempotency_key,
+        &digest,
+        200,
+        &result,
     )?;
     Ok(payload)
 }
@@ -534,17 +530,13 @@ pub fn prepare_changeset(store: &mut Store, raw: &Value) -> Result<Value> {
     )?;
     let result = serde_json::to_string(&final_payload)
         .map_err(|err| CoreError::Storage(format!("changeset encode: {err}")))?;
-    store.conn.execute(
-        "INSERT INTO idempotency
-         (project_id,operation,idempotency_key,request_digest,status_code,result_json,created_at)
-         VALUES (?1,'prepareChangeSet',?2,?3,200,?4,?5)",
-        (
-            &request.project_id,
-            &request.idempotency_key,
-            &request_digest,
-            &result,
-            crate::store::now_unix(),
-        ),
+    store.idempotency_put_raw(
+        &request.project_id,
+        "prepareChangeSet",
+        &request.idempotency_key,
+        &request_digest,
+        200,
+        &result,
     )?;
     Ok(final_payload)
 }
@@ -553,6 +545,17 @@ pub fn prepare_changeset(store: &mut Store, raw: &Value) -> Result<Value> {
 /// only reachable through the trusted local API; MCP deliberately does not
 /// expose it.
 pub fn approve_prepared_change(store: &mut Store, raw: &Value) -> Result<Value> {
+    approve_prepared_change_with(store, raw, None)
+}
+
+/// As [`approve_prepared_change`], but records the authenticated principal.
+/// The server passes the principal derived from the bearer token; direct core
+/// callers keep the actor-only identity so existing tests and tools work.
+pub fn approve_prepared_change_with(
+    store: &mut Store,
+    raw: &Value,
+    principal: Option<&str>,
+) -> Result<Value> {
     let request: ApproveRequest = serde_json::from_value(raw.clone())
         .map_err(|err| CoreError::invalid(format!("approval request: {err}")))?;
     validate::require_id("project_id", &request.project_id)?;
@@ -560,6 +563,9 @@ pub fn approve_prepared_change(store: &mut Store, raw: &Value) -> Result<Value> 
     validate::require_digest("prepared_digest", &request.prepared_digest)?;
     validate::require_non_empty("actor", &request.actor)?;
     validate::require_id("idempotency_key", &request.idempotency_key)?;
+    let principal_id = principal
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("local:{}", request.actor));
     let now = crate::store::now_unix();
     if let Some(expires_at) = request.expires_at {
         if expires_at <= now {
@@ -610,8 +616,11 @@ pub fn approve_prepared_change(store: &mut Store, raw: &Value) -> Result<Value> 
         .strip_prefix("sha256:")
         .unwrap_or(&scope_digest);
     let approval_id = format!("approval.{}", &hex[..32]);
-    let idempotency_digest = hash::digest_value(raw)
-        .map_err(|err| CoreError::invalid(format!("approval request: {err}")))?;
+    let idempotency_digest = hash::digest_value(&json!({
+        "request": raw,
+        "principal_id": principal_id,
+    }))
+    .map_err(|err| CoreError::invalid(format!("approval request: {err}")))?;
     if let Some((recorded, _, result)) = store.idempotency_get(
         &request.project_id,
         "approvePreparedChange",
@@ -625,19 +634,22 @@ pub fn approve_prepared_change(store: &mut Store, raw: &Value) -> Result<Value> 
         return serde_json::from_str(&result)
             .map_err(|err| CoreError::Storage(format!("stored approval corrupt: {err}")));
     }
-    let existing: Option<(String, String, String)> = store
+    let existing: Option<(String, String, String, Option<String>)> = store
         .conn
         .query_row(
-            "SELECT target_digest, actor, decision FROM approvals
+            "SELECT target_digest, actor, decision, principal_id FROM approvals
              WHERE project_id=?1 AND approval_id=?2",
             (&request.project_id, &approval_id),
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
         .ok();
-    if let Some((target_digest, actor, decision)) = existing {
+    if let Some((target_digest, actor, decision, recorded_principal)) = existing {
         if target_digest != request.prepared_digest
             || actor != request.actor
             || decision != "approve"
+            || recorded_principal
+                .as_deref()
+                .is_some_and(|recorded| recorded != principal_id)
         {
             return Err(CoreError::conflict(
                 "an approval with this identity already exists for different content",
@@ -658,6 +670,7 @@ pub fn approve_prepared_change(store: &mut Store, raw: &Value) -> Result<Value> 
         "target_revision": revision,
         "target_digest": request.prepared_digest,
         "actor": request.actor,
+        "principal_id": principal_id,
         "decision": "approve",
         "expires_at": request.expires_at,
         "created_at": now,
@@ -665,8 +678,8 @@ pub fn approve_prepared_change(store: &mut Store, raw: &Value) -> Result<Value> 
     store.conn.execute(
         "INSERT INTO approvals
          (project_id,approval_id,target_kind,target_id,target_revision,target_digest,
-          actor,decision,scope_json,expires_at,created_at)
-         VALUES (?1,?2,'prepared_change',?3,?4,?5,?6,'approve',?7,?8,?9)",
+          actor,principal_id,decision,scope_json,expires_at,created_at)
+         VALUES (?1,?2,'prepared_change',?3,?4,?5,?6,?7,'approve',?8,?9,?10)",
         (
             &request.project_id,
             &approval_id,
@@ -674,6 +687,7 @@ pub fn approve_prepared_change(store: &mut Store, raw: &Value) -> Result<Value> 
             revision,
             &request.prepared_digest,
             &request.actor,
+            &principal_id,
             &scope_json,
             request.expires_at,
             now,
@@ -688,17 +702,13 @@ pub fn approve_prepared_change(store: &mut Store, raw: &Value) -> Result<Value> 
     });
     let result_json = serde_json::to_string(&result)
         .map_err(|err| CoreError::Storage(format!("approval encode: {err}")))?;
-    store.conn.execute(
-        "INSERT INTO idempotency
-         (project_id,operation,idempotency_key,request_digest,status_code,result_json,created_at)
-         VALUES (?1,'approvePreparedChange',?2,?3,200,?4,?5)",
-        (
-            &request.project_id,
-            &request.idempotency_key,
-            &idempotency_digest,
-            &result_json,
-            now,
-        ),
+    store.idempotency_put_raw(
+        &request.project_id,
+        "approvePreparedChange",
+        &request.idempotency_key,
+        &idempotency_digest,
+        200,
+        &result_json,
     )?;
     Ok(result)
 }
@@ -730,7 +740,18 @@ pub fn reject_changeset(
         )));
     }
     let rejected = append_state(store, payload, "rejected", json!({"rejected_by": actor}))?;
+    let _ = release_changeset_staging(store, project_id, changeset_id);
     Ok(rejected)
+}
+
+pub(crate) fn release_changeset_staging(
+    store: &mut Store,
+    project_id: &str,
+    changeset_id: &str,
+) -> Result<()> {
+    let staging = staging_root(store, project_id, changeset_id)?;
+    store.settle_working_copy("changeset_staging", &staging, false, None, None)?;
+    Ok(())
 }
 
 /// Latest revision plus effective (dynamically checked) status. The stored
@@ -794,16 +815,10 @@ pub fn get_changeset(store: &Store, project_id: &str, changeset_id: &str) -> Res
 
 pub fn list_changesets(store: &Store, project_id: &str, state: Option<&str>) -> Result<Vec<Value>> {
     validate::require_id("project_id", project_id)?;
-    let mut statement = store.conn.prepare(
-        "SELECT changeset_id, MAX(revision) FROM changesets
-         WHERE project_id=?1 GROUP BY changeset_id ORDER BY changeset_id",
-    )?;
-    let rows = statement.query_map((project_id,), |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
-    })?;
+    let rows = store.latest_revision_ids(project_id, crate::store::RevisionTable::Changesets)?;
     let mut summaries = Vec::new();
     for row in rows {
-        let (changeset_id, _) = row?;
+        let (changeset_id, _) = row;
         let changeset = get_changeset(store, project_id, &changeset_id)?;
         let effective = changeset["effective_state"].as_str().unwrap_or("");
         if let Some(filter) = state {
@@ -978,7 +993,7 @@ fn ensure_staging_segments(store: &Store, staging: &Path) -> Result<()> {
     Ok(())
 }
 
-fn staging_root(store: &Store, project_id: &str, changeset_id: &str) -> Result<PathBuf> {
+pub(crate) fn staging_root(store: &Store, project_id: &str, changeset_id: &str) -> Result<PathBuf> {
     validate::require_id("project_id", project_id)?;
     validate::require_id("changeset_id", changeset_id)?;
     Ok(store
@@ -1028,31 +1043,20 @@ fn snapshot_files(
     project_id: &str,
     snapshot_id: &str,
 ) -> Result<BTreeMap<String, BaseFile>> {
-    let mut statement = store.conn.prepare(
-        "SELECT path, blob_digest, size_bytes, executable FROM files
-         WHERE project_id=?1 AND snapshot_id=?2 ORDER BY path",
-    )?;
-    let rows = statement.query_map((project_id, snapshot_id), |row| {
-        Ok((
-            row.get::<_, String>(0)?,
-            row.get::<_, String>(1)?,
-            row.get::<_, i64>(2)?,
-            row.get::<_, i64>(3)?,
-        ))
-    })?;
-    let mut files = BTreeMap::new();
-    for row in rows {
-        let (path, digest, size, executable) = row?;
-        files.insert(
-            path,
-            BaseFile {
-                digest,
-                size: size.max(0) as u64,
-                executable: executable == 1,
-            },
-        );
-    }
-    Ok(files)
+    Ok(store
+        .snapshot_file_metadata(project_id, snapshot_id)?
+        .into_iter()
+        .map(|(path, meta)| {
+            (
+                path,
+                BaseFile {
+                    digest: meta.blob_digest,
+                    size: meta.size_bytes,
+                    executable: meta.executable,
+                },
+            )
+        })
+        .collect())
 }
 
 pub fn in_scope(path: &str, allowed_paths: &[String]) -> bool {

@@ -226,12 +226,25 @@ pub fn writer_lease(store: &Store, project_id: &str) -> Result<Option<Value>> {
 }
 
 pub fn apply_changeset(store: &mut Store, raw: &Value) -> Result<Value> {
-    apply_changeset_with_hook(store, raw, None)
+    apply_changeset_authorized(store, raw, None, false, None)
 }
 
 pub fn apply_changeset_with_hook(
     store: &mut Store,
     raw: &Value,
+    hook: Option<&mut dyn FnMut(&mut Store, &ApplyEvent) -> Result<()>>,
+) -> Result<Value> {
+    apply_changeset_authorized(store, raw, None, false, hook)
+}
+
+/// Apply with the authenticated executor. `enforce_separation` rejects an
+/// approval recorded by the same principal; the server enables it when more
+/// than one principal is configured.
+pub fn apply_changeset_authorized(
+    store: &mut Store,
+    raw: &Value,
+    executor_principal: Option<&str>,
+    enforce_separation: bool,
     mut hook: Option<&mut dyn FnMut(&mut Store, &ApplyEvent) -> Result<()>>,
 ) -> Result<Value> {
     let request: ApplyRequest = serde_json::from_value(raw.clone())
@@ -283,7 +296,13 @@ pub fn apply_changeset_with_hook(
         mark_stale(store, &payload, &error.to_string())?;
         return Err(error);
     }
-    require_prepared_approval(store, &request, &payload)?;
+    require_prepared_approval(
+        store,
+        &request,
+        &payload,
+        executor_principal,
+        enforce_separation,
+    )?;
     let root = resolve_workspace_root(store, &request.workspace_handle, &request.project_id)?;
     let ttl = request
         .lease_ttl_secs
@@ -292,7 +311,10 @@ pub fn apply_changeset_with_hook(
         .max(1);
     let owner = format!(
         "apply:{}",
-        short_hash(&format!("{}:{}", request.actor, request.idempotency_key))
+        hash::short_bytes(
+            format!("{}:{}", request.actor, request.idempotency_key).as_bytes(),
+            16,
+        )
     );
     let lease = acquire_writer_lease(store, &request.project_id, &owner, ttl)?;
     let token = lease["fencing_token"].as_i64().unwrap_or(0);
@@ -541,20 +563,21 @@ pub fn apply_changeset_with_hook(
         }),
     )?;
     let _ = release_writer_lease(store, &request.project_id, &owner, token);
+    let _ = crate::changeset::release_changeset_staging(
+        store,
+        &request.project_id,
+        &request.changeset_id,
+    );
     let result = get_changeset(store, &request.project_id, &request.changeset_id)?;
     let result_json = serde_json::to_string(&result)
         .map_err(|err| CoreError::Storage(format!("apply result encode: {err}")))?;
-    store.conn.execute(
-        "INSERT INTO idempotency
-         (project_id,operation,idempotency_key,request_digest,status_code,result_json,created_at)
-         VALUES (?1,'applyChangeSet',?2,?3,200,?4,?5)",
-        (
-            &request.project_id,
-            &request.idempotency_key,
-            &request_digest,
-            &result_json,
-            crate::store::now_unix(),
-        ),
+    store.idempotency_put_raw(
+        &request.project_id,
+        "applyChangeSet",
+        &request.idempotency_key,
+        &request_digest,
+        200,
+        &result_json,
     )?;
     let _ = applied;
     Ok(result)
@@ -618,7 +641,10 @@ pub fn recover_changeset_with_hook(
         .max(1);
     let owner = format!(
         "recover:{}",
-        short_hash(&format!("{}:{}", request.actor, request.idempotency_key))
+        hash::short_bytes(
+            format!("{}:{}", request.actor, request.idempotency_key).as_bytes(),
+            16,
+        )
     );
     let lease = acquire_writer_lease(store, &request.project_id, &owner, ttl)?;
     let token = lease["fencing_token"].as_i64().unwrap_or(0);
@@ -814,17 +840,13 @@ pub fn recover_changeset_with_hook(
     let result = get_changeset(store, &request.project_id, &request.changeset_id)?;
     let result_json = serde_json::to_string(&result)
         .map_err(|err| CoreError::Storage(format!("recovery result encode: {err}")))?;
-    store.conn.execute(
-        "INSERT INTO idempotency
-         (project_id,operation,idempotency_key,request_digest,status_code,result_json,created_at)
-         VALUES (?1,'recoverChangeSet',?2,?3,200,?4,?5)",
-        (
-            &request.project_id,
-            &request.idempotency_key,
-            &request_digest,
-            &result_json,
-            crate::store::now_unix(),
-        ),
+    store.idempotency_put_raw(
+        &request.project_id,
+        "recoverChangeSet",
+        &request.idempotency_key,
+        &request_digest,
+        200,
+        &result_json,
     )?;
     Ok(result)
 }
@@ -833,16 +855,10 @@ pub fn recover_changeset_with_hook(
 /// alone never proves that files are consistent.
 pub fn interrupted_changesets(store: &Store, project_id: &str) -> Result<Vec<Value>> {
     validate::require_id("project_id", project_id)?;
-    let mut statement = store.conn.prepare(
-        "SELECT changeset_id, MAX(revision) FROM changesets
-         WHERE project_id=?1 GROUP BY changeset_id",
-    )?;
-    let rows = statement.query_map((project_id,), |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
-    })?;
+    let rows = store.latest_revision_ids(project_id, crate::store::RevisionTable::Changesets)?;
     let mut interrupted = Vec::new();
     for row in rows {
-        let (changeset_id, revision) = row?;
+        let (changeset_id, revision) = row;
         let (_, payload) = match latest_changeset(store, project_id, &changeset_id)? {
             Some(latest) => latest,
             None => continue,
@@ -1215,12 +1231,18 @@ fn verify_resulting_coverage(
     Ok(())
 }
 
-fn require_prepared_approval(store: &Store, request: &ApplyRequest, payload: &Value) -> Result<()> {
+fn require_prepared_approval(
+    store: &Store,
+    request: &ApplyRequest,
+    payload: &Value,
+    executor_principal: Option<&str>,
+    enforce_separation: bool,
+) -> Result<()> {
     let now = crate::store::now_unix();
-    let row: Option<(String, String, i64, String, String)> = store
+    let row: Option<(String, String, i64, String, String, Option<String>)> = store
         .conn
         .query_row(
-            "SELECT target_kind, target_id, target_revision, target_digest, decision
+            "SELECT target_kind, target_id, target_revision, target_digest, decision, principal_id
              FROM approvals
              WHERE project_id=?1 AND approval_id=?2
                AND (expires_at IS NULL OR expires_at > ?3)",
@@ -1232,11 +1254,14 @@ fn require_prepared_approval(store: &Store, request: &ApplyRequest, payload: &Va
                     row.get(2)?,
                     row.get(3)?,
                     row.get(4)?,
+                    row.get(5)?,
                 ))
             },
         )
         .ok();
-    let Some((target_kind, target_id, target_revision, target_digest, decision)) = row else {
+    let Some((target_kind, target_id, target_revision, target_digest, decision, approved_principal)) =
+        row
+    else {
         return Err(CoreError::conflict(
             "missing_prepared_approval: no unexpired approval matches this approval_id",
         ));
@@ -1250,6 +1275,18 @@ fn require_prepared_approval(store: &Store, request: &ApplyRequest, payload: &Va
         return Err(CoreError::conflict(
             "missing_prepared_approval: the approval does not bind this exact prepared_digest",
         ));
+    }
+    if enforce_separation {
+        let Some(executor) = executor_principal else {
+            return Err(CoreError::conflict(
+                "separation_of_duties: the server did not identify the executor",
+            ));
+        };
+        if approved_principal.as_deref() == Some(executor) {
+            return Err(CoreError::conflict(
+                "separation_of_duties: the approver and the executor are the same principal",
+            ));
+        }
     }
     if payload["prepared_digest"].as_str() != Some(target_digest.as_str()) {
         return Err(CoreError::conflict(
@@ -1478,7 +1515,10 @@ fn deterministic_temp_path(
         .parent()
         .ok_or_else(|| "target has no parent directory".to_string())?;
     let key = format!("{changeset_id}:{sequence}");
-    Ok(parent.join(format!("{TEMP_PREFIX}{}.tmp", short_hash(&key))))
+    Ok(parent.join(format!(
+        "{TEMP_PREFIX}{}.tmp",
+        hash::short_bytes(key.as_bytes(), 16)
+    )))
 }
 
 fn cleanup_temp(path: &Path) {
@@ -1741,8 +1781,3 @@ fn require_preimage(store: &Store, row: &JournalRow) -> Result<Vec<u8>> {
     postimage_bytes(store, digest)
 }
 
-fn short_hash(identity: &str) -> String {
-    let digest = hash::digest_bytes(identity.as_bytes());
-    let hex = digest.strip_prefix("sha256:").unwrap_or(&digest);
-    hex[..16].to_string()
-}

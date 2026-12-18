@@ -1,0 +1,1286 @@
+{
+  "schema_version": "1.0",
+  "contract_version": "1.2",
+  "notes": "Every CLI command and every live HTTP (method, path) is classified here. This file is compiled into archmeld-api and is the data source for the authority gate; a route that is not listed is denied. `effects` describes what a command touches; `capabilities` is the minimum token role needed. `design_operation_id(s)` map a live path to the design contract, and `unlisted_reason` records a live operation that has no design counterpart. `design_only` lists design operations with no live route and why.",
+  "effect_vocabulary": [
+    "read",
+    "write_state",
+    "write_workspace",
+    "write_external",
+    "launch_process",
+    "network",
+    "handle_secret"
+  ],
+  "capability_vocabulary": [
+    "read",
+    "write_state",
+    "approve",
+    "execute",
+    "launch_process",
+    "write_workspace",
+    "write_external",
+    "handle_secret",
+    "admin"
+  ],
+  "cli": [
+    {
+      "name": "index",
+      "effects": [
+        "read",
+        "write_state"
+      ],
+      "scope": "workspace",
+      "note": "reads the workspace; writes only the ledger, CAS and index runs"
+    },
+    {
+      "name": "status",
+      "effects": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "review-diff",
+      "effects": [
+        "read"
+      ],
+      "scope": "project",
+      "note": "--persist/--freeze add write_state; --report only reads a persisted report"
+    },
+    {
+      "name": "review-report",
+      "effects": [
+        "read",
+        "write_state"
+      ],
+      "scope": "project",
+      "note": "list is read-only; delete writes the ledger"
+    },
+    {
+      "name": "evidence",
+      "effects": [
+        "write_state"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "grant",
+      "effects": [
+        "read",
+        "write_state"
+      ],
+      "scope": "project",
+      "note": "issue/revoke write the ledger; list reads it"
+    },
+    {
+      "name": "refresh",
+      "effects": [
+        "read",
+        "write_state"
+      ],
+      "scope": "workspace"
+    },
+    {
+      "name": "report",
+      "effects": [
+        "read",
+        "write_external"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "verify-report",
+      "effects": [
+        "read"
+      ],
+      "scope": "external"
+    },
+    {
+      "name": "backup",
+      "effects": [
+        "read",
+        "handle_secret",
+        "write_external"
+      ],
+      "scope": "global"
+    },
+    {
+      "name": "verify-backup",
+      "effects": [
+        "read",
+        "handle_secret"
+      ],
+      "scope": "external"
+    },
+    {
+      "name": "restore-backup",
+      "effects": [
+        "read",
+        "handle_secret",
+        "write_state",
+        "write_external"
+      ],
+      "scope": "global"
+    },
+    {
+      "name": "rotate-backup",
+      "effects": [
+        "read",
+        "handle_secret",
+        "write_external"
+      ],
+      "scope": "external"
+    },
+    {
+      "name": "retain-backup",
+      "effects": [
+        "read",
+        "handle_secret",
+        "write_external"
+      ],
+      "scope": "external"
+    },
+    {
+      "name": "scenario",
+      "effects": [
+        "read",
+        "write_state",
+        "launch_process"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "watch",
+      "effects": [
+        "read",
+        "write_state"
+      ],
+      "scope": "workspace"
+    },
+    {
+      "name": "trace-import",
+      "effects": [
+        "read",
+        "write_state"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "ledger-migrate",
+      "effects": [
+        "read",
+        "write_state",
+        "write_external"
+      ],
+      "scope": "global"
+    },
+    {
+      "name": "numeric-check",
+      "effects": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "init",
+      "effects": [
+        "read",
+        "write_state",
+        "write_workspace",
+        "launch_process",
+        "write_external"
+      ],
+      "scope": "workspace"
+    },
+    {
+      "name": "mcp",
+      "effects": [
+        "launch_process",
+        "write_external"
+      ],
+      "scope": "global"
+    },
+    {
+      "name": "brief",
+      "effects": [
+        "read"
+      ],
+      "scope": "project",
+      "note": "--write adds write_workspace (.archmeld/SESSION.md)"
+    },
+    {
+      "name": "map",
+      "effects": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "evidence import-human",
+      "effects": [
+        "write_state"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "grant issue",
+      "effects": [
+        "write_state"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "grant list",
+      "effects": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "grant revoke",
+      "effects": [
+        "write_state"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "review-report list",
+      "effects": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "review-report delete",
+      "effects": [
+        "write_state"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "mcp install",
+      "effects": [
+        "launch_process",
+        "write_external"
+      ],
+      "scope": "global"
+    },
+    {
+      "name": "map check",
+      "effects": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "map status",
+      "effects": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "map maintain",
+      "effects": [
+        "read"
+      ],
+      "scope": "project"
+    },
+    {
+      "name": "storage",
+      "effects": [
+        "read",
+        "write_state"
+      ],
+      "scope": "global",
+      "note": "status reads page/WAL/CAS sizes and warnings; compact/gc/maintain/policy/prune/retention are explicit maintenance/configuration and dry-run unless --apply"
+    },
+    {
+      "name": "storage status",
+      "effects": [
+        "read"
+      ],
+      "scope": "global",
+      "note": "read-only page/WAL/CAS report with row counts and recent maintenance runs"
+    },
+    {
+      "name": "storage compact",
+      "effects": [
+        "read",
+        "write_state"
+      ],
+      "scope": "global",
+      "note": "explicit WAL checkpoint/VACUUM; dry-run unless --apply"
+    },
+    {
+      "name": "storage gc",
+      "effects": [
+        "read",
+        "write_state"
+      ],
+      "scope": "global",
+      "note": "unreferenced CAS mark-and-sweep with a 24h default grace; dry-run unless --apply"
+    },
+    {
+      "name": "storage prune",
+      "effects": [
+        "read",
+        "write_state"
+      ],
+      "scope": "global",
+      "note": "opt-in age/sequence retention for runtime runs, index runs, access audit, terminal jobs, idempotency and events; dry-run unless --apply"
+    },
+    {
+      "name": "storage retention",
+      "effects": [
+        "read",
+        "write_state"
+      ],
+      "scope": "global",
+      "note": "show or configure snapshot retention policy (default keep 10 with automatic capture-time pruning); dry-run unless --apply"
+    },
+    {
+      "name": "storage policy",
+      "effects": [
+        "read",
+        "write_state"
+      ],
+      "scope": "global",
+      "note": "show or configure lifecycle policy (working-copy/audit TTLs, cache and state budgets); dry-run unless --apply"
+    },
+    {
+      "name": "storage maintain",
+      "effects": [
+        "read",
+        "write_state"
+      ],
+      "scope": "global",
+      "note": "expire working copies, audit exports and over-budget derived caches, then GC/reclaim; dry-run unless --apply"
+    }
+  ],
+  "http": [
+    {
+      "method": "GET",
+      "path": "/v1/health",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "global",
+      "design_operation_id": "health",
+      "note": "bypasses the token check; Host/Origin still apply"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/status",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "status"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/reviews/workspace-diff",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "workspace",
+      "design_operation_id": "reviewWorkspaceDiff",
+      "note": "static only; executes no command"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/scenarios",
+      "effects": [
+        "read",
+        "write_state",
+        "launch_process"
+      ],
+      "capabilities": [
+        "execute",
+        "launch_process",
+        "write_state"
+      ],
+      "scope": "workspace",
+      "design_operation_id": "runScenario",
+      "note": "the live route conflates proposeScenario and runScenario"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/scenarios/{run_id}",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "unlisted_reason": "scenario-run lookup is not modeled as a separate design operation"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/scenarios/{run_id}/cancel",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "project",
+      "unlisted_reason": "scenario cancellation is not a design job operation"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/grants",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "approve"
+      ],
+      "scope": "project",
+      "design_operation_id": "issueExecutionGrant"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/grants",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "listExecutionGrants"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/grants/{grant_id}/revoke",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "approve"
+      ],
+      "scope": "project",
+      "design_operation_id": "revokeExecutionGrant"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/projects/open",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "workspace",
+      "design_operation_id": "openProject"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/projects/{project_id}",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "getProject"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/projects/{project_id}/close",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "project",
+      "design_operation_id": "closeProject"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/projects/{project_id}/promote",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "project",
+      "design_operation_id": "promoteProject"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/query",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "query"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/entities/{entity_id}",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "getEntity"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/source",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "readSource"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/source/file",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "readSourceFile"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/runtime/{run_id}",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "getRuntimeRun"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/runtime/{run_id}/summary",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "getRuntimeRun",
+      "note": "summary projection of the same run"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/jobs/{job_id}",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "getJob"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/jobs/{job_id}/cancel",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "project",
+      "design_operation_id": "cancelJob"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/events",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "global",
+      "design_operation_id": "watchEvents"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/claims",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "project",
+      "design_operation_id": "proposeClaim"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/claims/{claim_id}",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "getClaim"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/claims/{claim_id}/review",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "approve"
+      ],
+      "scope": "project",
+      "unlisted_reason": "claim review has no design operation"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/investigations",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "project",
+      "unlisted_reason": "investigation creation has no design operation"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/investigations/{investigation_id}",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "getInvestigation"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/architectures",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "project",
+      "design_operation_id": "proposeArchitecture"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/architectures/codeboarding",
+      "effects": [
+        "write_state",
+        "launch_process",
+        "network"
+      ],
+      "capabilities": [
+        "write_state",
+        "launch_process"
+      ],
+      "scope": "project",
+      "unlisted_reason": "the codeboarding adapter is an analysis run; startAnalysis is not implemented"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/architectures/{architecture_id}",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "getArchitecture"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/architectures/{architecture_id}/review",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "unlisted_reason": "architecture review lookup has no design operation"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/architectures/{architecture_id}/review",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "approve"
+      ],
+      "scope": "project",
+      "unlisted_reason": "architecture review decision has no design operation"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/architectures/{architecture_id}/reviews",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "unlisted_reason": "architecture review list has no design operation"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/architectures/{architecture_id}/diff",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "checkArchitectureDiff"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/architectures/{architecture_id}/check",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "checkArchitecture"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/capabilities",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "global",
+      "unlisted_reason": "model/adapter capability report is not in the design contract"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/audit/access",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "admin"
+      ],
+      "scope": "global",
+      "design_operation_id": "listAccessAudit"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/contracts",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "project",
+      "design_operation_id": "proposeContract"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/contracts/{contract_id}",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "getContract"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/plans",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "project",
+      "design_operation_id": "proposePlan"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/plans/{plan_id}",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "getPlan"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/plans/{plan_id}/approve",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "approve"
+      ],
+      "scope": "project",
+      "design_operation_id": "recordApproval",
+      "note": "nested plan approval"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/changesets",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "unlisted_reason": "changeset listing has no design operation"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/changesets",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "project",
+      "design_operation_id": "proposeChange"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/changesets/{changeset_id}",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "getChange"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/changesets/{changeset_id}/prepare",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "project",
+      "design_operation_id": "prepareChange"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/changesets/{changeset_id}/approve",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "approve"
+      ],
+      "scope": "project",
+      "design_operation_id": "recordApproval"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/changesets/{changeset_id}/reject",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "approve"
+      ],
+      "scope": "project",
+      "design_operation_id": "recordApproval",
+      "note": "reject decision"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/changesets/{changeset_id}/diff",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "changesetDiff"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/changesets/{changeset_id}/apply",
+      "effects": [
+        "write_state",
+        "write_workspace"
+      ],
+      "capabilities": [
+        "execute",
+        "write_state"
+      ],
+      "scope": "project",
+      "design_operation_id": "applyChange"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/changesets/{changeset_id}/recover",
+      "effects": [
+        "write_state",
+        "write_workspace"
+      ],
+      "capabilities": [
+        "execute",
+        "write_state"
+      ],
+      "scope": "project",
+      "design_operation_id": "recoverChange"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/changesets/{changeset_id}/verify",
+      "effects": [
+        "write_state",
+        "launch_process"
+      ],
+      "capabilities": [
+        "execute",
+        "launch_process",
+        "write_state"
+      ],
+      "scope": "project",
+      "design_operation_id": "startVerification"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/changesets/{changeset_id}/accept",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "approve"
+      ],
+      "scope": "project",
+      "unlisted_reason": "verification acceptance has no design operation"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/verifications",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "unlisted_reason": "verification listing has no design operation"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/verifications/{verification_id}",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "design_operation_id": "getVerification"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/projects/{project_id}/lease",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "unlisted_reason": "writer-lease lookup has no design operation"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/instigator/configure",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "project",
+      "unlisted_reason": "Instigator configuration has no design operation"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/instigator/nudge",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "project",
+      "unlisted_reason": "Instigator nudge has no design operation"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/instigator/deliver",
+      "effects": [
+        "network"
+      ],
+      "capabilities": [
+        "launch_process"
+      ],
+      "scope": "global",
+      "unlisted_reason": "Instigator delivery has no design operation"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/instigator",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "unlisted_reason": "Instigator state has no design operation"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/drift",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "workspace",
+      "unlisted_reason": "drift analysis has no design operation"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/drift",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "workspace",
+      "unlisted_reason": "recorded drift reports have no design operation"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/backups",
+      "effects": [
+        "read",
+        "handle_secret",
+        "write_external"
+      ],
+      "capabilities": [
+        "handle_secret",
+        "write_external"
+      ],
+      "scope": "global",
+      "unlisted_reason": "backups are not in the design contract"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/gc",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "global",
+      "unlisted_reason": "garbage collection is not in the design contract"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/reports",
+      "effects": [
+        "read",
+        "write_external"
+      ],
+      "capabilities": [
+        "read",
+        "write_external"
+      ],
+      "scope": "project",
+      "design_operation_id": "createReport"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/retention",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "global",
+      "unlisted_reason": "retention status is not in the design contract"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/retention",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "global",
+      "unlisted_reason": "retention policy is not in the design contract"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/retention/prune",
+      "effects": [
+        "write_state"
+      ],
+      "capabilities": [
+        "write_state"
+      ],
+      "scope": "global",
+      "unlisted_reason": "retention pruning is not in the design contract"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/retention/runs",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "global",
+      "unlisted_reason": "retention runs are not in the design contract"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/projects/{project_id}/interrupted",
+      "effects": [
+        "read"
+      ],
+      "capabilities": [
+        "read"
+      ],
+      "scope": "project",
+      "unlisted_reason": "interrupted-run lookup has no design operation"
+    }
+  ],
+  "design_only": [
+    {
+      "operation_id": "captureSnapshot",
+      "reason": "HTTP snapshot capture is not implemented; indexing is CLI-only"
+    },
+    {
+      "operation_id": "getSnapshot",
+      "reason": "no HTTP snapshot route; snapshots are read through query/status/inspect"
+    },
+    {
+      "operation_id": "createContext",
+      "reason": "context packs are exposed over MCP and the library, not HTTP"
+    },
+    {
+      "operation_id": "startAnalysis",
+      "reason": "no analysis adapter execution surface is implemented"
+    },
+    {
+      "operation_id": "registerArtifact",
+      "reason": "artifact registration is not implemented over HTTP"
+    },
+    {
+      "operation_id": "getArtifactMetadata",
+      "reason": "artifact metadata lookup is not implemented over HTTP"
+    },
+    {
+      "operation_id": "readArtifactContent",
+      "reason": "artifact content reads are not implemented over HTTP"
+    },
+    {
+      "operation_id": "importTrace",
+      "reason": "trace import is CLI-only"
+    },
+    {
+      "operation_id": "proposeScenario",
+      "reason": "the live POST /v1/scenarios route conflates propose and run"
+    },
+    {
+      "operation_id": "getReport",
+      "reason": "no HTTP report lookup; review reports are read over MCP/CLI"
+    },
+    {
+      "operation_id": "compareSnapshots",
+      "reason": "snapshot comparison is exposed as changesetDiff and the review CLI"
+    },
+    {
+      "operation_id": "checkMap",
+      "reason": "map checks are CLI/MCP-only"
+    },
+    {
+      "operation_id": "listReviewReports",
+      "reason": "review reports are listed over MCP/CLI only"
+    },
+    {
+      "operation_id": "getReviewReport",
+      "reason": "review reports are read over MCP/CLI only"
+    }
+  ]
+}

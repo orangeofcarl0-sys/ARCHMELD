@@ -6,7 +6,9 @@
 //! are never promoted.
 
 use archmeld_core::identity::line_entity_id;
-use archmeld_core::runtime::{import_trace, timeline, RuntimeImport};
+use archmeld_core::drift::{gc, pin, unpin};
+use archmeld_core::runtime::{import_trace, runtime_summary, timeline, RuntimeImport};
+use archmeld_core::storage::prune_storage;
 use archmeld_core::snapshot::{capture_snapshot, SnapshotInputs, SnapshotOptions};
 use archmeld_core::store::Store;
 use serde_json::{json, Value};
@@ -15,8 +17,8 @@ use std::fs;
 const P: &str = "project.causal";
 
 struct Fixture {
-    _dir: tempfile::TempDir,
     store: Store,
+    _dir: tempfile::TempDir,
     snapshot_id: String,
     config_digest: String,
     entities: Vec<String>,
@@ -512,3 +514,146 @@ fn multiple_clock_domains_are_never_falsely_total_ordered() {
     assert!(fixture.store.integrity_check().unwrap().is_empty());
 }
 
+
+#[test]
+fn runtime_retention_removes_evidence_and_observed_relations_but_honors_pins() {
+    let mut fixture = setup(
+        &[
+            ("src/producer.py", "def produce():\n    return 1\n"),
+            ("src/consumer.py", "def consume():\n    return 2\n"),
+        ],
+        &["produce", "consume"],
+    );
+    let a = fixture.entities[0].clone();
+    let b = fixture.entities[1].clone();
+    let spans = json!([
+        {"span_id": "root", "parent_span_id": null, "name": "produce", "kind": "function",
+         "start_ns": "10", "end_ns": "20", "attributes": {"archmeld.entity_id": a}},
+        {"span_id": "child", "parent_span_id": "root", "name": "consume", "kind": "function",
+         "start_ns": "11", "end_ns": "19", "attributes": {"archmeld.entity_id": b}}
+    ]);
+    let mut trace_value = trace(
+        &fixture.snapshot_id,
+        &fixture.config_digest,
+        spans,
+        json!([]),
+        json!([]),
+        "scenario.retention.1",
+    );
+    trace_value["counters"] = json!([{
+        "counter_id": "counter.retain",
+        "name": "queue_depth",
+        "unit": "count",
+        "clock_id": "default",
+        "attributes": {},
+        "samples": [
+            {"timestamp_ns": "11", "value": 1, "process_id": "p1", "thread_id": "t1"},
+            {"timestamp_ns": "12", "value": 2, "process_id": "p1", "thread_id": "t1"},
+            {"timestamp_ns": "13", "value": 3, "process_id": "p1", "thread_id": "t1"}
+        ]
+    }]);
+    let report = import_trace(
+        &mut fixture.store,
+        &RuntimeImport {
+            project_id: P,
+            run_id: "run.retain.1",
+            snapshot_id: Some(&fixture.snapshot_id),
+            config_digest: &fixture.config_digest,
+            allow_unbound: false,
+            scenario_run_id: None,
+        },
+        &trace_value,
+    )
+    .unwrap();
+    assert_eq!(
+        runtime_summary(&fixture.store, P, "run.retain.1").unwrap()["sample_count"],
+        3,
+        "chunked samples must be counted by runtime_summary"
+    );
+    let timeline_value = timeline(&fixture.store, P, "run.retain.1", None, None, 100).unwrap();
+    assert_eq!(timeline_value["counters"][0]["sample_count"], 3);
+    assert_eq!(timeline_value["counters"][0]["samples"][2]["value"], 3);
+    let artifact = report["artifact_digest"].as_str().unwrap().to_string();
+    let observed_before = fixture
+        .store
+        .relation_payloads(P, &fixture.snapshot_id)
+        .unwrap()
+        .into_iter()
+        .filter(|item| item["basis"] == "runtime")
+        .count();
+    assert_eq!(observed_before, 1, "parent span must produce one observed edge");
+
+    pin(
+        &mut fixture.store,
+        &json!({
+            "project_id": P,
+            "pin_id": "pin.runtime.retain",
+            "kind": "object",
+            "target": artifact,
+        }),
+    )
+    .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1_100));
+    let dry = prune_storage(
+        &mut fixture.store,
+        &json!({"project_id": P, "runtime_days": 0}),
+        true,
+    )
+    .unwrap();
+    assert_eq!(dry["categories"]["runtime"]["candidate_count"], 0, "{dry}");
+    assert!(dry["categories"]["runtime"]["retained"][0]["reasons"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|reason| reason == "pinned"), "{dry}");
+
+    unpin(&mut fixture.store, P, "pin.runtime.retain").unwrap();
+    let applied = prune_storage(
+        &mut fixture.store,
+        &json!({"project_id": P, "runtime_days": 0}),
+        false,
+    )
+    .unwrap();
+    assert_eq!(applied["categories"]["runtime"]["deleted_count"], 1, "{applied}");
+    assert!(
+        applied["categories"]["runtime"]["released_artifact_digests"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|digest| digest == &artifact),
+        "{applied}"
+    );
+    assert!(runtime_summary(&fixture.store, P, "run.retain.1").is_err());
+    assert!(fixture
+        .store
+        .evidence_payloads(P, &fixture.snapshot_id)
+        .unwrap()
+        .iter()
+        .all(|item| item["id"] != "evidence.runtime.run.retain.1"));
+    assert_eq!(
+        fixture
+            .store
+            .relation_payloads(P, &fixture.snapshot_id)
+            .unwrap()
+            .into_iter()
+            .filter(|item| item["basis"] == "runtime")
+            .count(),
+        0,
+        "observed relations must not outlive their runtime evidence"
+    );
+    assert!(
+        fixture
+            .store
+            .relation_payloads(P, &fixture.snapshot_id)
+            .unwrap()
+            .iter()
+            .any(|item| item["basis"] == "syntax"),
+        "static candidate relations must survive runtime retention"
+    );
+    gc(&mut fixture.store, false).unwrap();
+    assert!(
+        !fixture.store.blob_exists(&artifact).unwrap(),
+        "the released runtime artifact must be collectable"
+    );
+    assert!(fixture.store.integrity_check().unwrap().is_empty());
+}

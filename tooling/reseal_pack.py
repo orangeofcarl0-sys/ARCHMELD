@@ -64,16 +64,21 @@ def compare(manifest: dict) -> list[str]:
     return problems
 
 
-def write(manifest: dict) -> None:
+def write(manifest: dict, version: str | None, date: str | None) -> None:
     entries = current_entries()
-    manifest["version"] = "1.1"
-    manifest["specification_date"] = "2026-11-26"
+    if version:
+        manifest["version"] = version
+    if date:
+        manifest["specification_date"] = date
     manifest["files"] = entries
     common.write_json(MANIFEST, manifest)
     lines = [
         f"{entry['digest'].removeprefix('sha256:')}  {entry['path']}"
         for entry in entries
     ]
+    lines.append(
+        f"{common.sha256_file(MANIFEST, prefix='sha256:').removeprefix('sha256:')}  PACK_MANIFEST.json"
+    )
     SUMS.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -82,6 +87,16 @@ def main() -> int:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--check", action="store_true")
     group.add_argument("--write", action="store_true")
+    parser.add_argument(
+        "--version",
+        default=None,
+        help="Pack manifest version to record with --write (default: keep the current value).",
+    )
+    parser.add_argument(
+        "--date",
+        default=None,
+        help="Specification date to record with --write (default: keep the current value).",
+    )
     args = parser.parse_args()
     manifest = load_manifest()
     if args.check:
@@ -90,8 +105,8 @@ def main() -> int:
             print(problem)
         print(f"{len(problems)} sealed-pack mismatch(es)")
         return 1 if problems else 0
-    write(manifest)
-    print(f"re-sealed {len(manifest['files'])} files; version 1.1")
+    write(manifest, args.version, args.date)
+    print(f"re-sealed {len(manifest['files'])} files; version {manifest['version']}")
     return 0
 
 

@@ -11,14 +11,16 @@ This file is the map; use it before adding another script.
 | Shared primitives | `common.py` | `ROOT`, `sha256_*`, JSON read/write and subprocess capture |
 | Resolve tools and temp paths | `portable_env.py --json` | Inspect what the machine will actually use |
 | Canonical Cargo environment | `build_helper.cargo_env()` | The single source of `CXXFLAGS`, PATH, temp and toolchain pins |
-| Daily tests | `test_lane.py --lane fast` | Core/API/parser/stable-server tests with prebuilt RocksDB, lld and sccache |
-| Arbitrary Cargo test | `cargo_test.py -- -p <crate> ...` | Canonical env for one-off `cargo test` invocations |
-| Evidence tests | `test_lane.py --lane evidence` | AT067 four commands through `baseline/run_cmd.py` plus the verifier |
+| Daily tests | `test_lane.py --lane fast` | Core/API/parser/stable-server tests with prebuilt RocksDB, lld, sccache and `target-fast` |
+| Arbitrary Cargo test | `cargo_test.py -- -p <crate> ...` | Canonical env for one-off `cargo test` invocations (`target-canonical` by default) |
+| Evidence tests | `test_lane.py --lane evidence` | AT067 four commands through `baseline/run_cmd.py` plus the verifier (`target-canonical`)
 | Prebuilt RocksDB | `rocksdb_cache.py status\|verify\|create` | Fast-lane archive; fail-closed |
 | Linker probe | `link_probe.py --probe --workspace` | Verify lld before the fast lane uses it |
 | sccache | `install_sccache.py install\|smoke` | Pinned install with cache-hit smoke test |
 | Toolchain lock | `lock_toolchains.py` | Regenerate `toolchains.lock.json` from measured facts |
 | Toolchain health | `doctor.py` | Compare the lock against this machine |
+| Workspace cleanup | `clean_workspace.py [--apply]` | Plan or prune stale target/temp/tool artifacts; junction-safe; `--target-root`, `--check` budgets |
+| Test PATH hygiene | `dotnet_path.py audit\|apply\|restore` | Find and prune dead `.dotnet\tools` entries leaked into the user PATH |
 | Upstream registry | `upstream.py status\|verify\|check\|diff\|drill` | Release-only intake, pins, drills |
 | Upstream compatibility | `upstream_delta_drill.py` | Synthetic adapter-interface drill |
 | Release package | `package_release.py` | Offline CLI bundles, VSIX, SBOM and checksums |
@@ -49,6 +51,12 @@ This file is the map; use it before adding another script.
 - `lock_toolchains.py` — writes `toolchains.lock.json` and
   `platform-matrix.json`.
 - `doctor.py` — verifies the lock against the current host.
+- `clean_workspace.py` — plans or applies Tier 1/Tier 2 cleanup for stale
+  `target/`, `_archmeld_temp/` and `_archmeld_tools/` artifacts. Dry-run by
+  default; treats junctions as links and writes a manifest before deletion.
+- `dotnet_path.py` — audits and prunes dead `.dotnet\tools` entries that a
+  throwaway `DOTNET_CLI_HOME` leaks into the persistent user PATH. Dry-run by
+  default; `apply` writes a JSON backup before changing the registry.
 
 ### Upstream
 

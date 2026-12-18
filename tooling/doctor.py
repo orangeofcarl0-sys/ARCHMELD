@@ -49,12 +49,17 @@ def resolve_tool(tool: dict) -> tuple[Path | None, str]:
         args = tool.get("strategy_args") or {}
         toolchain = args.get("toolchain")
         name = args.get("tool") or tool.get("name")
-        if rustup and toolchain and name:
+        rustup_home = Path(os.environ.get("RUSTUP_HOME") or Path.home() / ".rustup")
+        installed = bool(toolchain) and (
+            rustup_home / "toolchains" / str(toolchain)
+        ).is_dir()
+        if rustup and toolchain and name and installed:
             result = subprocess.run(
                 [rustup, "which", "--toolchain", str(toolchain), str(name)],
                 capture_output=True,
                 text=True,
                 timeout=30,
+                env={**os.environ, "RUSTUP_AUTO_INSTALL": "0"},
             )
             if result.returncode == 0:
                 candidate = Path(result.stdout.strip())

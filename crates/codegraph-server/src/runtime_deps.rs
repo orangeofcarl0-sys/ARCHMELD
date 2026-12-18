@@ -318,6 +318,17 @@ fn extract_http_method_from_name(name: &str) -> String {
 ///
 /// Returns the number of RuntimeCalls edges created.
 pub fn create_runtime_call_edges(graph: &mut CodeGraph) -> usize {
+    // These edges are derived from the current node set; clear previous ones
+    // so a persistent graph does not accumulate a copy per incremental run.
+    let existing_runtime_edges: Vec<_> = graph
+        .iter_edges()
+        .filter(|(_, edge)| edge.edge_type == EdgeType::RuntimeCalls)
+        .map(|(edge_id, _)| edge_id)
+        .collect();
+    for edge_id in existing_runtime_edges {
+        let _ = graph.delete_edge(edge_id);
+    }
+
     // Collect all route handlers: route pattern → node_id
     let mut route_handlers: HashMap<String, Vec<NodeId>> = HashMap::new();
 
@@ -347,6 +358,8 @@ pub fn create_runtime_call_edges(graph: &mut CodeGraph) -> usize {
     // Extract URL paths from client callers by reading their source code
     // and scanning for string literals that look like URL paths
     let mut edges_to_add: Vec<(NodeId, NodeId, PropertyMap)> = Vec::new();
+    let mut seen: std::collections::HashSet<(NodeId, NodeId, String, String)> =
+        std::collections::HashSet::new();
 
     for &caller_id in &client_callers {
         let source = crate::domain::source_code::get_symbol_source(graph, caller_id);
@@ -358,20 +371,34 @@ pub fn create_runtime_call_edges(graph: &mut CodeGraph) -> usize {
                 // Try exact match first, then pattern match
                 if let Some(handlers) = route_handlers.get(&normalized) {
                     for &handler_id in handlers {
-                        let props = PropertyMap::new()
-                            .with("matched_route", normalized.as_str())
-                            .with("match_type", "exact");
-                        edges_to_add.push((caller_id, handler_id, props));
+                        if seen.insert((
+                            caller_id,
+                            handler_id,
+                            normalized.clone(),
+                            "exact".to_string(),
+                        )) {
+                            let props = PropertyMap::new()
+                                .with("matched_route", normalized.as_str())
+                                .with("match_type", "exact");
+                            edges_to_add.push((caller_id, handler_id, props));
+                        }
                     }
                 } else {
                     // Try pattern matching (e.g. "/users/123" matches "/users/{id}")
                     for (pattern, handler_ids) in &route_handlers {
                         if route_pattern_matches(pattern, &normalized) {
                             for &handler_id in handler_ids {
-                                let props = PropertyMap::new()
-                                    .with("matched_route", pattern.as_str())
-                                    .with("match_type", "pattern");
-                                edges_to_add.push((caller_id, handler_id, props));
+                                if seen.insert((
+                                    caller_id,
+                                    handler_id,
+                                    pattern.clone(),
+                                    "pattern".to_string(),
+                                )) {
+                                    let props = PropertyMap::new()
+                                        .with("matched_route", pattern.as_str())
+                                        .with("match_type", "pattern");
+                                    edges_to_add.push((caller_id, handler_id, props));
+                                }
                             }
                         }
                     }
@@ -641,4 +668,38 @@ fn test_route_pattern_matches() {
     assert!(route_pattern_matches("/api/items", "/api/items"));
     assert!(!route_pattern_matches("/users/{id}", "/posts/123"));
     assert!(!route_pattern_matches("/users/{id}/posts", "/users/123"));
+}
+
+#[test]
+fn runtime_call_edges_do_not_duplicate_across_runs() {
+    let mut graph = CodeGraph::in_memory().unwrap();
+    let handler = graph
+        .add_node(
+            NodeType::Function,
+            PropertyMap::new()
+                .with("name", "get_user")
+                .with("route", "/users/{id}"),
+        )
+        .unwrap();
+    let caller = graph
+        .add_node(
+            NodeType::Function,
+            PropertyMap::new()
+                .with("name", "caller")
+                .with("http_client_call", "fetch")
+                .with(
+                    "source",
+                    "fetch(\"/users/1\"); fetch(\"/users/2\"); fetch(\"/users/1\");",
+                ),
+        )
+        .unwrap();
+    assert_eq!(create_runtime_call_edges(&mut graph), 1);
+    assert_eq!(create_runtime_call_edges(&mut graph), 1);
+    let runtime_edges: Vec<_> = graph
+        .iter_edges()
+        .filter(|(_, edge)| edge.edge_type == EdgeType::RuntimeCalls)
+        .collect();
+    assert_eq!(runtime_edges.len(), 1);
+    assert_eq!(runtime_edges[0].1.source_id, caller);
+    assert_eq!(runtime_edges[0].1.target_id, handler);
 }

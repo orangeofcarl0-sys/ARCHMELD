@@ -1,5 +1,7 @@
 target/
 target-linux/
+target-fast/
+target-canonical/
 *.db
 __pycache__/
 *.pyc

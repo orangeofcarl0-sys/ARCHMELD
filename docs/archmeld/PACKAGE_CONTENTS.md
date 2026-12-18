@@ -10,7 +10,7 @@ START_HERE.md：本地Agent先读。LOCAL_AGENT_PROMPT.md：可以直接粘贴�
 
 ## 契约
 
-23个JSON Schema文件（主文件包含72个定义）；41项OpenAPI操作；14个MCP高层工具；状态机、适配器协议、七语言能力目标、SQL逻辑表、API责任映射。全部为待实现设计契约，不是现成服务。
+23个JSON Schema文件（主文件包含72个定义）；55项OpenAPI操作；19个MCP高层工具（其中9个已实现）；surface-coverage与surface-effects两份表面分类；状态机、适配器协议、七语言能力目标、SQL逻辑表、API责任映射。全部为待实现设计契约，不是现成服务。
 
 ## 实施与验收
 

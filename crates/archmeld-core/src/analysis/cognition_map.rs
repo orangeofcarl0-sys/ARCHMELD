@@ -1240,19 +1240,57 @@ fn resolve_entity(
     } else {
         format!("{path}::{name}")
     };
+    if let Some(reader) = store.graph_reader(project_id, snapshot_id)? {
+        let mut count = 0usize;
+        for entity in reader.entities_with_qualified_name(&qualified_name)? {
+            if entity["kind"].as_str() != Some(kind) {
+                continue;
+            }
+            let same_path = entity["anchors"]
+                .as_array()
+                .and_then(|anchors| anchors.first())
+                .and_then(|anchor| anchor["path"].as_str())
+                .map(normalize_path)
+                .is_some_and(|value| value == path);
+            if same_path {
+                count += 1;
+            }
+        }
+        return Ok(count);
+    }
+    if let Some(graph) = store.graph_snapshot(project_id, snapshot_id)? {
+        let mut count = 0usize;
+        for entity in graph.entities.values() {
+            if entity["qualified_name"].as_str() != Some(qualified_name.as_str())
+                || entity["kind"].as_str() != Some(kind)
+            {
+                continue;
+            }
+            let same_path = entity["anchors"]
+                .as_array()
+                .and_then(|anchors| anchors.first())
+                .and_then(|anchor| anchor["path"].as_str())
+                .map(normalize_path)
+                .is_some_and(|value| value == path);
+            if same_path {
+                count += 1;
+            }
+        }
+        return Ok(count);
+    }
     let mut statement = store.conn.prepare(
-        "SELECT payload_json FROM entities
+        "SELECT kind, payload_json FROM entities
          WHERE project_id=?1 AND snapshot_id=?2 AND qualified_name=?3",
     )?;
     let rows = statement.query_map((project_id, snapshot_id, &qualified_name), |row| {
-        row.get::<_, String>(0)
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
     })?;
     let mut count = 0usize;
     for row in rows {
-        let text = row?;
+        let (stored_kind, text) = row?;
         let payload: Value = serde_json::from_str(&text)
             .map_err(|error| CoreError::Storage(format!("entity payload corrupt: {error}")))?;
-        let same_kind = payload["kind"].as_str() == Some(kind);
+        let same_kind = stored_kind == kind;
         let same_path = payload["anchors"]
             .as_array()
             .and_then(|anchors| anchors.first())

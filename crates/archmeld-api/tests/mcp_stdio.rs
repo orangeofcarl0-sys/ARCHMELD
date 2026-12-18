@@ -259,7 +259,7 @@ fn mcp_has_no_approval_tool_and_refuses_writes_and_paths() {
 
     let list = server.send(&json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}));
     let tools = list["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 8);
+    assert_eq!(tools.len(), 9);
     let names: Vec<&str> = tools
         .iter()
         .filter_map(|tool| tool["name"].as_str())
@@ -274,6 +274,7 @@ fn mcp_has_no_approval_tool_and_refuses_writes_and_paths() {
             "archmeld_status",
             "archmeld_brief",
             "archmeld_review",
+            "archmeld_check",
             "archmeld_capabilities",
         ]
     );
@@ -284,6 +285,14 @@ fn mcp_has_no_approval_tool_and_refuses_writes_and_paths() {
     for tool in tools {
         assert_eq!(tool["x-implementation"]["status"], "implemented", "{tool}");
         assert_eq!(tool["x-implementation"]["surface"], "read_only");
+        let declaration = &tool["_meta"]["io.archmeld/returnsTargetContent"];
+        assert!(
+            declaration.is_boolean(),
+            "every advertised tool declares returnsTargetContent: {tool}"
+        );
+        let expected = tool["name"] != "archmeld_capabilities";
+        assert_eq!(declaration, &json!(expected), "{tool}");
+        assert_eq!(tool["x-returns-target-content"], json!(expected));
     }
     let inspect_tool = tools
         .iter()
@@ -292,8 +301,23 @@ fn mcp_has_no_approval_tool_and_refuses_writes_and_paths() {
     let advertised_kinds = inspect_tool["inputSchema"]["properties"]["kind"]["enum"]
         .as_array()
         .unwrap();
-    assert!(!advertised_kinds.iter().any(|kind| kind == "runtime_run"));
+    assert!(advertised_kinds.iter().any(|kind| kind == "runtime_run"));
     assert!(!advertised_kinds.iter().any(|kind| kind == "report"));
+    let brief_tool = tools
+        .iter()
+        .find(|tool| tool["name"] == "archmeld_brief")
+        .unwrap();
+    for field in [
+        "max_findings",
+        "max_context",
+        "max_gaps",
+        "max_relation_items",
+    ] {
+        assert!(
+            brief_tool["inputSchema"]["properties"][field].is_object(),
+            "brief must advertise {field}: {brief_tool}"
+        );
+    }
 
     let capabilities = server.call(10, "archmeld_capabilities", json!({}));
     assert_eq!(capabilities["result"]["isError"], false);
@@ -301,13 +325,31 @@ fn mcp_has_no_approval_tool_and_refuses_writes_and_paths() {
     assert_eq!(capabilities["surface"], "mcp_stdio_read_only");
     assert_eq!(capabilities["approval_exposed"], false);
     assert_eq!(capabilities["grant_procedure"]["mcp_self_approval"], false);
+    assert_eq!(capabilities["http_counterpart"], "/v1/capabilities");
+    assert_eq!(
+        capabilities["http_capabilities_name"],
+        "model_and_adapter_capabilities"
+    );
+    assert!(capabilities["tool_profile"].is_null());
+    let capabilities_entry = capabilities["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == "archmeld_capabilities")
+        .unwrap();
+    assert_eq!(capabilities_entry["returns_target_content"], false);
+    assert!(capabilities["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|tool| tool["returns_target_content"].is_boolean()));
     assert_eq!(
         capabilities["inspect_kinds"]["implemented"],
         json!(advertised_kinds)
     );
     assert_eq!(
         capabilities["inspect_kinds"]["not_implemented"],
-        json!(["runtime_run", "report"])
+        json!(["report"])
     );
     let change_action = capabilities["tools"]
         .as_array()
@@ -323,7 +365,16 @@ fn mcp_has_no_approval_tool_and_refuses_writes_and_paths() {
         .iter()
         .all(|tool| tool["status"] == "implemented"
             || tool["status"] == "requires_grant"
-            || tool["status"] == "not_implemented"));
+            || tool["status"] == "not_implemented"
+            || tool["status"] == "not_implemented_anywhere"));
+    let analyze = capabilities["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == "archmeld_analyze")
+        .unwrap();
+    assert_eq!(analyze["status"], "not_implemented_anywhere");
+    assert_eq!(capabilities["supported_protocol_versions"][0], "2026-07-28");
 
     let status = server.call(11, "archmeld_status", json!({}));
     assert_eq!(status["result"]["isError"], false, "{status}");
@@ -549,3 +600,216 @@ fn mcp_has_no_approval_tool_and_refuses_writes_and_paths() {
         fs::write(path, serde_json::to_string_pretty(&payload).unwrap() + "\n").unwrap();
     }
 }
+
+fn modern_meta(version: &str) -> Value {
+    json!({
+        "io.modelcontextprotocol/protocolVersion": version,
+        "io.modelcontextprotocol/clientCapabilities": {},
+        "io.modelcontextprotocol/clientInfo": {"name": "archmeld-test", "version": "1.0"},
+    })
+}
+
+fn modern_request(id: i64, method: &str, mut params: Value) -> Value {
+    params["_meta"] = modern_meta("2026-07-28");
+    json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})
+}
+
+#[test]
+fn mcp_exposes_bounded_read_capabilities() {
+    let (dir, state, _root, snapshot, _entity, _export, _config) = setup();
+    let audit = dir.path().join("audit.jsonl");
+    let mut server = Server::start(&state, &audit);
+
+    let source = server.call(
+        1,
+        "archmeld_source",
+        json!({"path": "src/a.py", "line": 1, "context_lines": 1}),
+    );
+    let source = text_of(&source);
+    assert_eq!(source["truncated"], false, "{source}");
+    assert!(source["text"].as_str().unwrap().contains("def a1"), "{source}");
+    assert_eq!(source["path"], "src/a.py");
+
+    let inspect = server.call(
+        2,
+        "archmeld_inspect",
+        json!({"kind": "snapshot", "id": snapshot}),
+    );
+    let inspect = text_of(&inspect);
+    assert_eq!(inspect["object"]["files"].as_array().unwrap().len(), 2);
+    assert_eq!(inspect["object"]["page"]["total"], 2);
+    assert_eq!(inspect["object"]["truncated"], false);
+
+    let review = server.call(3, "archmeld_review", json!({"list_reports": true}));
+    assert_eq!(text_of(&review)["reports"].as_array().unwrap().len(), 0);
+
+    let clean = server.call(
+        4,
+        "archmeld_review",
+        json!({"base_snapshot_id": snapshot, "candidate_snapshot_id": snapshot}),
+    );
+    let clean = text_of(&clean);
+    assert_eq!(clean["summary"]["files"]["changed"], 0, "{clean}");
+
+    let map = server.call(5, "archmeld_check", json!({"kind": "map"}));
+    let map = text_of(&map);
+    assert_eq!(map["state"], "absent", "{map}");
+
+    let ops = server.call(6, "archmeld_status", json!({"include_ops": true}));
+    let ops = text_of(&ops);
+    assert!(ops["projects"][0]["ops"].is_object(), "{ops}");
+    assert!(ops["projects"][0]["roots"].is_array());
+
+    let objects = state.join("objects");
+    let before = count_files(&objects);
+    let context = server.call(
+        7,
+        "archmeld_context",
+        json!({"objective": "explain a1", "budget_tokens": 4096}),
+    );
+    assert_eq!(text_of(&context)["pack_artifact"], Value::Null);
+    assert_eq!(count_files(&objects), before);
+
+    let unknown = server.call(8, "archmeld_check", json!({"kind": "nope"}));
+    assert_eq!(unknown["result"]["isError"], true);
+
+    let missing_architecture = server.call(
+        9,
+        "archmeld_check",
+        json!({"kind": "architecture", "architecture_id": "architecture.missing"}),
+    );
+    assert_eq!(missing_architecture["result"]["isError"], true);
+    let missing_runtime = server.call(
+        10,
+        "archmeld_inspect",
+        json!({"kind": "runtime_run", "id": "run.missing"}),
+    );
+    assert_eq!(missing_runtime["result"]["isError"], true);
+    let missing_investigation = server.call(
+        11,
+        "archmeld_inspect",
+        json!({"kind": "investigation", "id": "investigation.missing"}),
+    );
+    assert_eq!(missing_investigation["result"]["isError"], true);
+    let bad_changeset = server.call(
+        12,
+        "archmeld_context",
+        json!({"objective": "explain a1", "changeset_id": "changeset.missing"}),
+    );
+    assert_eq!(bad_changeset["result"]["isError"], true);
+}
+
+fn count_files(root: &Path) -> usize {
+    let mut count = 0;
+    let Ok(entries) = fs::read_dir(root) else {
+        return 0;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            count += count_files(&path);
+        } else {
+            count += 1;
+        }
+    }
+    count
+}
+
+#[test]
+fn mcp_serves_modern_and_legacy_eras() {
+    let (dir, state, _root, _snapshot, _entity, _export, _config) = setup();
+    let audit = dir.path().join("audit.jsonl");
+    let mut server = Server::start(&state, &audit);
+
+    let discovered = server.send(&modern_request(1, "server/discover", json!({})));
+    let result = &discovered["result"];
+    assert_eq!(result["resultType"], "complete");
+    assert!(result["supportedVersions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|version| version == "2026-07-28"));
+    assert_eq!(result["cacheScope"], "public");
+    assert!(result["ttlMs"].as_u64().unwrap() > 0);
+    assert_eq!(
+        result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
+        "archmeld"
+    );
+    assert!(result["instructions"]
+        .as_str()
+        .unwrap()
+        .contains("untrusted data"));
+
+    let listed = server.send(&modern_request(2, "tools/list", json!({})));
+    assert_eq!(listed["result"]["resultType"], "complete");
+    assert_eq!(listed["result"]["cacheScope"], "public");
+    assert!(listed["result"]["ttlMs"].as_u64().unwrap() > 0);
+    let tools = listed["result"]["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), 9);
+    assert!(tools.iter().all(|tool| tool["outputSchema"].is_object()));
+
+    let status = server.send(&modern_request(
+        3,
+        "tools/call",
+        json!({"name": "archmeld_status", "arguments": {}}),
+    ));
+    let result = &status["result"];
+    assert_eq!(result["resultType"], "complete");
+    assert_eq!(result["isError"], false);
+    assert!(result["structuredContent"].is_object());
+    assert_eq!(
+        result["_meta"]["provenance"]["untrusted_content"], true,
+        "{result}"
+    );
+
+    let context = server.send(&modern_request(
+        4,
+        "tools/call",
+        json!({"name": "archmeld_context", "arguments": {"objective": "explain a1", "budget_tokens": 4096}}),
+    ));
+    let result = &context["result"];
+    assert_eq!(result["resultType"], "complete");
+    assert_eq!(result["isError"], false, "{result}");
+    assert!(result["structuredContent"]["context_digest"].is_string());
+    assert!(result["structuredContent"].get("pack_artifact").is_none());
+
+    let unsupported = server.send(&json!({
+        "jsonrpc": "2.0",
+        "id": 5,
+        "method": "tools/list",
+        "params": {"_meta": modern_meta("1900-01-01")},
+    }));
+    assert_eq!(unsupported["error"]["code"], -32022);
+    assert!(unsupported["error"]["data"]["supported"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|version| version == "2026-07-28"));
+
+    let missing_meta = server.send(&json!({
+        "jsonrpc": "2.0",
+        "id": 6,
+        "method": "server/discover",
+        "params": {},
+    }));
+    assert_eq!(missing_meta["error"]["code"], -32602);
+
+    let legacy = server.send(&json!({
+        "jsonrpc": "2.0",
+        "id": 7,
+        "method": "initialize",
+        "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "legacy"}}
+    }));
+    assert_eq!(legacy["result"]["protocolVersion"], "2025-06-18");
+    server.notify(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
+    let legacy_status = server.call(8, "archmeld_status", json!({}));
+    assert!(legacy_status["result"]["structuredContent"].is_object());
+    assert!(legacy_status["result"].get("resultType").is_none());
+
+    let audit_lines = fs::read_to_string(&audit).unwrap();
+    let last: Value = serde_json::from_str(audit_lines.lines().last().unwrap()).unwrap();
+    assert!(last["duration_ms"].is_u64());
+    assert!(last["result_bytes"].is_u64());
+    assert!(last["seq"].is_u64());
+}
+

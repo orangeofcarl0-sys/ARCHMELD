@@ -1715,6 +1715,144 @@
       "status": "not_run",
       "execution_environment": "see language/platform profile; actual implementation required",
       "synthetic_fixture_alone_is_sufficient": false
+    },
+    {
+      "id": "AT081",
+      "requirement_ids": [
+        "R081"
+      ],
+      "owner_task": "B008",
+      "title": "CI 退出契约",
+      "given": "一个 clean 或 changed 的工作区、一个 absent/stale 的 map、一个无法运行的检查",
+      "when": "分别以 --exit-code/--fail-on-stale 运行 review-diff、status、map check",
+      "then": [
+        "无差异/新鲜/ok 返回 0",
+        "有差异/缺失返回 1",
+        "检查无法完成返回 2",
+        "不加 flag 时保持旧退出码"
+      ],
+      "required_evidence": [
+        "真实 CLI 进程 exit code",
+        "stdout JSON 状态"
+      ],
+      "status": "not_run",
+      "execution_environment": "Windows GNU/UCRT64 and Ubuntu worker",
+      "synthetic_fixture_alone_is_sufficient": false
+    },
+    {
+      "id": "AT082",
+      "requirement_ids": [
+        "R082"
+      ],
+      "owner_task": "B006",
+      "title": "表面效应清单与路由覆盖",
+      "given": "surface-effects.json、router、CLI 命令树与 OpenAPI",
+      "when": "运行 check_surface_effects.py 并新增一个未分类路由",
+      "then": [
+        "清单与 router/CLI 1:1 覆盖",
+        "未分类路由被拒绝",
+        "design 差距被显式记录",
+        "契约版本一致"
+      ],
+      "required_evidence": [
+        "checker 输出",
+        "负向测试"
+      ],
+      "status": "not_run",
+      "execution_environment": "offline spec pack",
+      "synthetic_fixture_alone_is_sufficient": false
+    },
+    {
+      "id": "AT083",
+      "requirement_ids": [
+        "R083"
+      ],
+      "owner_task": "B006",
+      "title": "逐工具目标内容声明",
+      "given": "tools/list 结果与契约中的 19 个工具",
+      "when": "读取每个工具的 _meta 与 capabilities 报告",
+      "then": [
+        "每个工具有布尔 returnsTargetContent",
+        "archmeld_capabilities 为 false",
+        "三处值一致"
+      ],
+      "required_evidence": [
+        "真实 MCP 进程 tools/list",
+        "capabilities 结果"
+      ],
+      "status": "not_run",
+      "execution_environment": "real archmeld-mcp process",
+      "synthetic_fixture_alone_is_sufficient": false
+    },
+    {
+      "id": "AT084",
+      "requirement_ids": [
+        "R084"
+      ],
+      "owner_task": "B028",
+      "title": "命名 principal 与读范围",
+      "given": "read/propose/approve/execute/admin 五个 principal 与一个 scoped read principal",
+      "when": "调用 approve/apply/status/events 与 audit 路由",
+      "then": [
+        "read 不能 approve",
+        "propose 不能 approve",
+        "approve 不能 apply",
+        "scoped read 读未授权项目被拒",
+        "audit 仅 admin 可读"
+      ],
+      "required_evidence": [
+        "真实 HTTP 403/200 响应",
+        "access_audit 行"
+      ],
+      "status": "not_run",
+      "execution_environment": "Windows named port / Unix socket",
+      "synthetic_fixture_alone_is_sufficient": false
+    },
+    {
+      "id": "AT085",
+      "requirement_ids": [
+        "R085"
+      ],
+      "owner_task": "B021",
+      "title": "审批与执行分离",
+      "given": "两个 principal 与一个 prepared change",
+      "when": "A approve 后分别由 A 与 B apply",
+      "then": [
+        "A apply 返回 separation_of_duties",
+        "B apply 成功",
+        "单 principal 模式保留旧流程并报告 override"
+      ],
+      "required_evidence": [
+        "真实 apply 结果",
+        "capabilities separation 字段"
+      ],
+      "status": "not_run",
+      "execution_environment": "Windows GNU/UCRT64",
+      "synthetic_fixture_alone_is_sufficient": false
+    },
+    {
+      "id": "AT086",
+      "requirement_ids": [
+        "R086"
+      ],
+      "owner_task": "B028",
+      "title": "持久化执行 grant",
+      "given": "scenario/verification 请求与库中 grant",
+      "when": "使用缺失、过期、撤销、kind/handle/snapshot 不匹配的 grant，再使用有效 grant",
+      "then": [
+        "不匹配的 grant 被拒",
+        "有效 grant 通过授权",
+        "HTTP scenario 默认关闭",
+        "CLI 可签发/列出/撤销"
+      ],
+      "required_evidence": [
+        "HTTP 403/404",
+        "CLI grant 往返",
+        "execution_grants 行"
+      ],
+      "status": "not_run",
+      "execution_environment": "Windows GNU/UCRT64",
+      "synthetic_fixture_alone_is_sufficient": false
     }
   ]
 }

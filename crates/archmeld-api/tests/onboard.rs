@@ -150,7 +150,8 @@ fn real_mcp_handshake_reports_root_and_tools() {
     let binary = Path::new(env!("CARGO_BIN_EXE_archmeld-mcp"));
     let health = onboard::health_check_with_binary(binary, &state, "project.onboard").unwrap();
     assert_eq!(health["state"], "ok");
-    assert_eq!(health["tools"], 8);
+    assert_eq!(health["tools"], 9);
+    assert_eq!(health["protocol"], "2026-07-28");
     assert!(health["tool_names"]
         .as_array()
         .unwrap()
@@ -160,4 +161,48 @@ fn real_mcp_handshake_reports_root_and_tools() {
         health["status"]["projects"][0]["freshness"]["state"],
         "clean"
     );
+}
+
+#[test]
+fn init_plan_lists_exact_writes_without_touching_the_workspace() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("repo");
+    fs::create_dir_all(&root).unwrap();
+    let state = dir.path().join("state");
+    let clients = vec!["generic".to_string()];
+    let plan = onboard::plan_init_writes(&root, &state, "project.plan", &clients, true).unwrap();
+    let kinds: Vec<&str> = plan
+        .iter()
+        .map(|entry| entry["kind"].as_str().unwrap())
+        .collect();
+    for expected in [
+        "agent_rules",
+        "state_root",
+        "ledger",
+        "index_export",
+        "mcp_client_config",
+    ] {
+        assert!(kinds.contains(&expected), "missing {expected} in {kinds:?}");
+    }
+    let agents = plan
+        .iter()
+        .find(|entry| entry["target"].as_str().unwrap().ends_with("AGENTS.md"))
+        .unwrap();
+    assert_eq!(agents["action"], "create");
+    assert!(agents["pre_image_digest"].is_null());
+    assert!(!root.join("AGENTS.md").exists(), "the plan must not write");
+    assert!(!state.exists(), "the plan must not create the ledger");
+}
+
+#[test]
+fn init_plan_recheck_detects_a_changed_rule_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("repo");
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("AGENTS.md"), "before\n").unwrap();
+    let state = dir.path().join("state");
+    let plan = onboard::plan_init_writes(&root, &state, "project.plan", &[], true).unwrap();
+    fs::write(root.join("AGENTS.md"), "changed after planning\n").unwrap();
+    let error = onboard::verify_rule_preimages(&root, &plan).unwrap_err();
+    assert!(error.contains("plan_stale"), "{error}");
 }

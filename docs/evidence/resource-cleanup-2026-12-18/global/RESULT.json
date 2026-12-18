@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "recorded_at": "2026-12-18T15:00:10Z",
+  "mode": "apply",
+  "target_root": "<path>",
+  "temp_cutoff": "2026-12-19",
+  "deps": "keep-newest",
+  "planned": {
+    "actions": 504,
+    "bytes": 2988606515,
+    "by_group": {
+      "temp": 222014386,
+      "target": 143688301,
+      "build": 974856573,
+      "sccache": 1648047255
+    }
+  },
+  "deleted_bytes": 2988606515,
+  "deleted_gib": 2.78,
+  "free_before_gib": 151.56,
+  "free_after_gib": 153.97,
+  "errors": []
+}

@@ -203,8 +203,9 @@ def copy_archive(source: Path, directory: Path) -> dict[str, str]:
     }
 
 
-def build_from_source(env: dict[str, str], jobs: int) -> Path:
+def build_from_source(env: dict[str, str], jobs: int, target_dir: str | None = None) -> Path:
     print("building librocksdb-sys from source (this is the slow path)", file=sys.stderr)
+    target_root = Path(target_dir) if target_dir else ROOT / "target"
     command = [
         "cargo",
         "build",
@@ -221,23 +222,32 @@ def build_from_source(env: dict[str, str], jobs: int) -> Path:
     if result.returncode != 0:
         raise CacheError(f"cargo build -p librocksdb-sys failed: {result.returncode}")
     candidates = sorted(
-        (ROOT / "target" / "debug" / "build").glob("librocksdb-sys-*/out/librocksdb.a"),
+        (target_root / "debug" / "build").glob("librocksdb-sys-*/out/librocksdb.a"),
         key=lambda path: path.stat().st_mtime,
         reverse=True,
     )
     if not candidates:
-        raise CacheError("no librocksdb.a found under target/debug/build")
+        raise CacheError(f"no librocksdb.a found under {target_root}/debug/build")
     return candidates[0].parent
 
 
-def create(source_dir: str | None, jobs: int, env: dict[str, str]) -> dict:
+def create(
+    source_dir: str | None,
+    jobs: int,
+    env: dict[str, str],
+    target_dir: str | None = None,
+) -> dict:
     directory = cache_root(env) / cache_key(env)
     if (directory / "librocksdb.a").is_file():
         try:
             return verify_dir(directory, env)
         except CacheError:
             pass
-    source = Path(source_dir) if source_dir else build_from_source(env, jobs)
+    source = (
+        Path(source_dir)
+        if source_dir
+        else build_from_source(env, jobs, target_dir=target_dir)
+    )
     copied = copy_archive(source, directory)
     material = key_material(env)
     provenance = {
@@ -339,6 +349,7 @@ def main() -> int:
     create_parser = sub.add_parser("create")
     create_parser.add_argument("--source-dir", default=None)
     create_parser.add_argument("--jobs", type=int, default=2)
+    create_parser.add_argument("--target-dir", default=None)
     sub.add_parser("status")
     verify_parser = sub.add_parser("verify")
     verify_parser.add_argument("--full", action="store_true")
@@ -348,7 +359,7 @@ def main() -> int:
     env = build_helper.cargo_env(mode="canonical")
     try:
         if args.command == "create":
-            info = create(args.source_dir, args.jobs, env)
+            info = create(args.source_dir, args.jobs, env, target_dir=args.target_dir)
             print(json.dumps({key: info[key] for key in ("dir", "sha256", "bytes")}, ensure_ascii=False, indent=2))
             return 0
         if args.command == "status":

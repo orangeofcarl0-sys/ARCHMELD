@@ -152,7 +152,9 @@ dependencies = [
 name = "archmeld-core"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "globset",
+ "libc",
  "notify",
  "ring",
  "rusqlite",

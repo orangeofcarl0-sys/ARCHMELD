@@ -49,9 +49,9 @@ fn node() -> String {
 const PROJECT: &str = "project.b030.runtime";
 
 struct Fixture {
-    _dir: tempfile::TempDir,
     root: PathBuf,
     store: Store,
+    _dir: tempfile::TempDir,
     snapshot_id: String,
     config_digest: String,
     payload: Value,
@@ -335,7 +335,8 @@ fn function_range(text: &str, declaration_line: u64) -> (u64, u64) {
 
 fn run(cwd: &Path, argv: Vec<String>, env: &[(String, String)], label: &str) -> (String, String) {
     let display = argv.clone();
-    let capture = run_command_capture(&argv, cwd, env, Duration::from_secs(180), None)
+    let env = support::with_dotnet_path_guard(env);
+    let capture = run_command_capture(&argv, cwd, &env, Duration::from_secs(180), None)
         .unwrap_or_else(|error| panic!("{label} failed to start: {error}"));
     let stdout = String::from_utf8_lossy(&capture.stdout).to_string();
     let stderr = String::from_utf8_lossy(&capture.stderr).to_string();
@@ -355,7 +356,8 @@ fn run_bytes(
     label: &str,
 ) -> (Vec<u8>, String) {
     let display = argv.clone();
-    let capture = run_command_capture(&argv, cwd, env, Duration::from_secs(180), None)
+    let env = support::with_dotnet_path_guard(env);
+    let capture = run_command_capture(&argv, cwd, &env, Duration::from_secs(180), None)
         .unwrap_or_else(|error| panic!("{label} failed to start: {error}"));
     let stderr = String::from_utf8_lossy(&capture.stderr).to_string();
     assert_eq!(
@@ -936,7 +938,7 @@ fn seven_language_groups_capture_and_import_real_native_traces() {
         let _ = (main_entity, runner_entity);
         fixture.import_entities("csharp");
         let dotnet = format!("{}/dotnet8/dotnet.exe", tools_root());
-        let csharp_env = vec![
+        let mut csharp_env = vec![
             ("DOTNET_ROOT".to_string(), format!("{}/dotnet8", tools_root())),
             (
                 "NUGET_PACKAGES".to_string(),
@@ -944,10 +946,6 @@ fn seven_language_groups_capture_and_import_real_native_traces() {
             ),
             ("DOTNET_CLI_TELEMETRY_OPTOUT".to_string(), "1".to_string()),
             ("DOTNET_NOLOGO".to_string(), "1".to_string()),
-            (
-                "DOTNET_CLI_HOME".to_string(),
-                fixture.root.to_string_lossy().into_owned(),
-            ),
             ("HOMEDRIVE".to_string(), "C:".to_string()),
             ("HOMEPATH".to_string(), support::home().expect("HOME or USERPROFILE").to_string_lossy().to_string()),
             ("ProgramFiles".to_string(), "<path> Files".to_string()),
@@ -958,6 +956,7 @@ fn seven_language_groups_capture_and_import_real_native_traces() {
             ("PROCESSOR_ARCHITECTURE".to_string(), "AMD64".to_string()),
             ("COMPUTERNAME".to_string(), "LOCALHOST".to_string()),
         ];
+        csharp_env.extend(support::dotnet_cli_env(&fixture.root));
         run(
             &fixture.root,
             vec![dotnet.clone(), "build".into(), "-nologo".into(), "-v:q".into()],

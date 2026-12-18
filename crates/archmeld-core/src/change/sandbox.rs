@@ -12,7 +12,7 @@
 
 use crate::error::{CoreError, Result};
 use crate::hash;
-use crate::store::{validate, Store};
+use crate::store::{validate, Store, WorkingCopySpec};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -262,6 +262,29 @@ where
             return Err(error);
         }
     };
+    let scope_kind = scope.first().copied().unwrap_or("working_copy");
+    if !matches!(scope_kind, "index-work-tmp" | "index-work") {
+        let kind = match scope_kind {
+            "verify-sandboxes" => "verification_sandbox",
+            "scenario-sandboxes" => "scenario_sandbox",
+            "staging" => "changeset_staging",
+            _ => "working_copy",
+        };
+        let owner_id = scope.get(1).copied().unwrap_or(kind);
+        let expires_at = Some(crate::store::default_retained_expiry(crate::store::now_unix()));
+        if let Err(error) = store.register_working_copy(&WorkingCopySpec {
+            kind,
+            project_id: Some(project_id),
+            owner_type: "working_copy",
+            owner_id,
+            path: &sandbox_root,
+            expires_at,
+            reason: Some("sandbox materialized"),
+        }) {
+            let _ = fs::remove_dir_all(&sandbox_root);
+            return Err(error);
+        }
+    }
     Ok(Materialized {
         detail: json!({
             "source": "resulting_snapshot",
@@ -473,13 +496,35 @@ pub fn prepare_container(
         .image
         .clone()
         .ok_or_else(|| CoreError::invalid("container sandbox requires a pinned image"))?;
-    let identity = inspect_image(&image, &materialized.root)?;
-    let canonical_root = fs::canonicalize(&materialized.root)
-        .map_err(|error| CoreError::Storage(format!("container sandbox root: {error}")))?;
-    let relative = materialized
-        .cwd
-        .strip_prefix(&canonical_root)
-        .map_err(|_| CoreError::invalid("container cwd is outside the snapshot copy"))?;
+    let cleanup_kind = if scope.first().copied() == Some("scenario-sandboxes") {
+        "scenario_sandbox"
+    } else {
+        "verification_sandbox"
+    };
+    let identity = match inspect_image(&image, &materialized.root) {
+        Ok(identity) => identity,
+        Err(error) => {
+            let _ = fs::remove_dir_all(&materialized.root);
+            let _ = store.settle_working_copy(cleanup_kind, &materialized.root, false, None, None);
+            return Err(error);
+        }
+    };
+    let canonical_root = match fs::canonicalize(&materialized.root) {
+        Ok(root) => root,
+        Err(error) => {
+            let _ = fs::remove_dir_all(&materialized.root);
+            let _ = store.settle_working_copy(cleanup_kind, &materialized.root, false, None, None);
+            return Err(CoreError::Storage(format!("container sandbox root: {error}")));
+        }
+    };
+    let relative = match materialized.cwd.strip_prefix(&canonical_root) {
+        Ok(relative) => relative,
+        Err(_) => {
+            let _ = fs::remove_dir_all(&materialized.root);
+            let _ = store.settle_working_copy(cleanup_kind, &materialized.root, false, None, None);
+            return Err(CoreError::invalid("container cwd is outside the snapshot copy"));
+        }
+    };
     let relative_text = relative.to_string_lossy().replace('\\', "/");
     let workdir = if relative_text.is_empty() {
         "/workspace".to_string()
@@ -488,7 +533,10 @@ pub fn prepare_container(
     };
     let name = format!(
         "archmeld-{}-{}",
-        &short_hash(&format!("{project_id}/{snapshot_id}/{}", scope.join("/")))[..16],
+        hash::short_bytes(
+            format!("{project_id}/{snapshot_id}/{}", scope.join("/")).as_bytes(),
+            16,
+        ),
         {
             let raw = sanitize_id(scope.last().copied().unwrap_or("run"));
             raw.chars().take(40).collect::<String>()
@@ -577,8 +625,8 @@ pub fn sanitize_id(id: &str) -> String {
         .collect()
 }
 
+/// Public compatibility wrapper; the truncation rule lives in
+/// [`crate::hash::short_bytes`].
 pub fn short_hash(identity: &str) -> String {
-    let digest = hash::digest_bytes(identity.as_bytes());
-    let hex = digest.strip_prefix("sha256:").unwrap_or(&digest);
-    hex[..32].to_string()
+    hash::short_bytes(identity.as_bytes(), 32)
 }

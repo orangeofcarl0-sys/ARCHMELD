@@ -23,6 +23,9 @@ async fn main() {
     let mut unix_socket: Option<PathBuf> = None;
     let mut named_pipe: Option<String> = None;
     let mut allow_workspaces: Vec<PathBuf> = Vec::new();
+    let mut principals: Vec<String> = Vec::new();
+    let mut allow_persisted_workspaces = false;
+    let mut allow_scenario_execution = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -32,6 +35,13 @@ async fn main() {
             "--unix-socket" => unix_socket = args.next().map(PathBuf::from),
             "--named-pipe" => named_pipe = args.next(),
             "--no-auth" => no_auth = true,
+            "--principal" => {
+                if let Some(spec) = args.next() {
+                    principals.push(spec);
+                }
+            }
+            "--allow-persisted-workspaces" => allow_persisted_workspaces = true,
+            "--allow-scenario-execution" => allow_scenario_execution = true,
             "--allow-workspace" => {
                 if let Some(path) = args.next() {
                     allow_workspaces.push(PathBuf::from(path));
@@ -39,7 +49,8 @@ async fn main() {
             }
             "--help" | "-h" => {
                 println!(
-                    "usage: archmeld-serve --state <dir> [--port N | --unix-socket <path> | --named-pipe <name>] [--allow-workspace <path>]... [--token T | --no-auth]"
+                    "usage: archmeld-serve --state <dir> [--port N | --unix-socket <path> | --named-pipe <name>] [--allow-workspace <path>]... [--token T | --no-auth] [--principal role:name:secret[@scope]]... [--allow-persisted-workspaces] [--allow-scenario-execution]
+       when no auth flags are given, ARCHMELD_TOKEN / ARCHMELD_PRINCIPALS (newline-separated specs) are read from the environment"
                 );
                 return;
             }
@@ -53,6 +64,21 @@ async fn main() {
         eprintln!("--state <dir> is required");
         std::process::exit(2);
     };
+    if !no_auth && token.is_none() && principals.is_empty() {
+        if let Ok(value) = std::env::var("ARCHMELD_TOKEN") {
+            if !value.trim().is_empty() {
+                token = Some(value);
+            }
+        }
+        if let Ok(value) = std::env::var("ARCHMELD_PRINCIPALS") {
+            for line in value.lines() {
+                let spec = line.trim();
+                if !spec.is_empty() {
+                    principals.push(spec.to_string());
+                }
+            }
+        }
+    }
     let state_root = match std::fs::canonicalize(&state_dir) {
         Ok(path) => path,
         Err(error) => {
@@ -73,8 +99,13 @@ async fn main() {
             eprintln!("refusing state dir inside workspace {}: {}", canonical.display(), state_root.display());
             std::process::exit(1);
         }
-        let digest = archmeld_core::hash::digest_bytes(canonical.to_string_lossy().as_bytes());
-        let handle = format!("ws.{}", &digest.trim_start_matches("sha256:")[..16]);
+        let handle = match archmeld_core::manager::derived_workspace_handle(&canonical) {
+            Ok(handle) => handle,
+            Err(error) => {
+                eprintln!("workspace {}: {error}", canonical.display());
+                std::process::exit(1);
+            }
+        };
         workspaces.insert(handle, canonical);
     }
     let store = match Store::open(&state_dir) {
@@ -86,8 +117,23 @@ async fn main() {
     };
     let token = if no_auth {
         None
-    } else {
+    } else if token.is_some() || principals.is_empty() {
+        // A lone `--token` (or no auth configuration at all) keeps the
+        // generated full-authority operator. Named principals replace it.
         Some(token.unwrap_or_else(generate_token))
+    } else {
+        None
+    };
+    let authority = match archmeld_api::authority::Authority::from_args(
+        no_auth,
+        token.clone(),
+        &principals,
+    ) {
+        Ok(authority) => Arc::new(authority),
+        Err(error) => {
+            eprintln!("authority: {error}");
+            std::process::exit(2);
+        }
     };
     let state = ApiState {
         store: Arc::new(Mutex::new(store)),
@@ -95,6 +141,11 @@ async fn main() {
         workspaces: workspaces.clone(),
         state_dir: state_root.clone(),
         scenario_cancels: Arc::new(Mutex::new(HashMap::new())),
+        verification_cancels: Arc::new(Mutex::new(HashMap::new())),
+        authority: authority.clone(),
+        allow_persisted_workspaces,
+        allow_scenario_execution,
+        audit_failure_reported: Arc::new(std::sync::atomic::AtomicBool::new(false)),
     };
     let app = router(state);
     if let Some(name) = named_pipe {
@@ -136,6 +187,7 @@ async fn main() {
         "token": token,
         "contract_version": archmeld_api::CONTRACT_VERSION,
         "workspaces": workspaces,
+        "authority": authority.describe(),
     });
     println!("{announcement}");
     let _ = std::io::stdout().flush();

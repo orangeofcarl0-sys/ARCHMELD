@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.0",
+  "recorded_at": "2026-12-18",
+  "scope": "remaining resource cleanup: legacy target, lane duplicate/cache artifacts, temp scratch, sccache cache",
+  "deleted_bytes_total": 15685013259,
+  "deleted_gib_total": 14.61,
+  "passes": [
+    {
+      "name": "global",
+      "bytes": 2988606515,
+      "groups": {"temp": 222014386, "target": 143688301, "build": 974856573, "sccache": 1648047255},
+      "result": "global/RESULT.json"
+    },
+    {
+      "name": "target-canonical",
+      "bytes": 2324159222,
+      "groups": {"target": 895230921, "deps": 1428928301},
+      "result": "target-canonical/RESULT.json"
+    },
+    {
+      "name": "target-fast",
+      "bytes": 104640675,
+      "groups": {"target": 68995135, "build": 35645540},
+      "result": "target-fast/RESULT.json"
+    },
+    {
+      "name": "legacy-target",
+      "bytes": 10063636481,
+      "files": 29480,
+      "manifest": "legacy-target/MANIFEST.json"
+    },
+    {
+      "name": "temp-loose",
+      "bytes": 25320055,
+      "files": 3638,
+      "manifest": "temp-loose/MANIFEST.json",
+      "note": "_archmeld_temp root directory kept"
+    },
+    {
+      "name": "target-fast-post-core",
+      "bytes": 178650311,
+      "groups": {"deps": 178650311},
+      "result": "target-fast-post-core/RESULT.json"
+    }
+  ],
+  "final_footprint": {
+    "target": "removed",
+    "target_fast_gib": 5.14,
+    "target_fast_duplicates_gib": 0.0,
+    "target_canonical_gib": 1.22,
+    "target_canonical_duplicates_gib": 0.0,
+    "archmeld_temp_mib": 2.1,
+    "f_free_gib": 164.94,
+    "c_free_gib": 14
+  },
+  "verification": {
+    "core_lane": "exit 0, 333.063 s (after cleanup)",
+    "errors": [],
+    "manifests_before_delete": true,
+    "junction_safe_removal": true
+  },
+  "untouched": [
+    "tracked source and evidence",
+    "dist release bundles",
+    "pinned Rust 1.94.1 GNU toolchain",
+    "language tools/fixtures and llvm18 in _archmeld_tools (sccache binary kept)"
+  ],
+  "remaining": [
+    "per-snapshot full graph rows / payload/index representation (P2 refactor)",
+    "default retention remains opt-in"
+  ]
+}

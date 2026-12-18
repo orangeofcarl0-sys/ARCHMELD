@@ -115,7 +115,8 @@ fn run(
     env: &[(String, String)],
     label: &str,
 ) -> (Value, String) {
-    let capture = run_command_capture(&argv, cwd, env, Duration::from_secs(300), None)
+    let env = support::with_dotnet_path_guard(env);
+    let capture = run_command_capture(&argv, cwd, &env, Duration::from_secs(300), None)
         .unwrap_or_else(|error| panic!("{label} failed to start: {error}"));
     let stdout = String::from_utf8_lossy(&capture.stdout).to_string();
     let stderr = String::from_utf8_lossy(&capture.stderr).to_string();
@@ -337,10 +338,7 @@ fn build_group(key: &str, spec: &Value, _root: &Path, source: &Path) -> Value {
             }
             env.push(("DOTNET_CLI_TELEMETRY_OPTOUT".into(), "1".into()));
             env.push(("DOTNET_NOLOGO".into(), "1".into()));
-            env.push((
-                "DOTNET_CLI_HOME".into(),
-                temp.path().to_string_lossy().into_owned(),
-            ));
+            env.extend(support::dotnet_cli_env(temp.path()));
             env.push(("PROCESSOR_ARCHITECTURE".into(), "AMD64".into()));
             env.push(("COMPUTERNAME".into(), "LOCALHOST".into()));
             for key in ["ProgramFiles", "ProgramFiles(x86)"] {

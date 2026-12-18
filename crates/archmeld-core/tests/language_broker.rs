@@ -17,8 +17,8 @@ use std::path::Path;
 const PROJECT: &str = "project.broker";
 
 struct Fixture {
-    _dir: tempfile::TempDir,
     store: Store,
+    _dir: tempfile::TempDir,
     root: std::path::PathBuf,
     snapshot_id: String,
 }

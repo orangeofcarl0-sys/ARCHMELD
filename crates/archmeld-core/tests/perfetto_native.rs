@@ -17,8 +17,8 @@ use std::path::Path;
 const PROJECT: &str = "project.metrics";
 
 struct Fixture {
-    _dir: tempfile::TempDir,
     store: Store,
+    _dir: tempfile::TempDir,
     snapshot_id: String,
     config_digest: String,
 }

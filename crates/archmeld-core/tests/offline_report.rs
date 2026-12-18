@@ -736,7 +736,7 @@ fn opted_in_source_trace_export_is_labelled_and_verified() {
         .unwrap()
         .iter()
         .any(|file| file["kind"] == "raw_trace"
-            && file["path"].as_str().unwrap_or("").ends_with(".json")));
+            && file["path"].as_str().unwrap_or("").ends_with(".json.gz")));
     let verified = verify_bundle(&bundle_dir, &bundle["manifest"]).unwrap();
     assert_eq!(
         verified["checked_files"],

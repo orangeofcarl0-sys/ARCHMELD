@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "recorded_at": "2026-12-19",
+  "scope": "runtime trace and export proof chunk manifests",
+  "schema_version_db": 29,
+  "implemented": [
+    "runtime imports write runtime_trace_manifest (artifact_format=manifest-v2) + shared runtime_chunk blobs; no new runtime_*_chunks rows",
+    "runtime manifest summaries carry counts/capture/clock/diagnostics and per-chunk time bounds; timeline skips out-of-window chunks via shared bounded cache",
+    "runtime_sample_counts/runtime_summary read manifest counts; artifact_stored_size sums manifest+chunks",
+    "export proof content-defined line-boundary chunks (4 KiB..128 KiB) under export_proof manifest with offsets/sizes/line counts/content_digest",
+    "Store::resolve_export_proof reconstructs exact NDJSON and remains compatible with legacy single compressed blobs",
+    "export_chunk artifact descriptor + registry/docs coverage test",
+    "legacy runtime chunk tables and runtime rows remain dual-read"
+  ],
+  "verification": {
+    "core_lib": "54 passed",
+    "resource_invariants": "4 passed",
+    "focused_integration": "bridge_import 11, runtime_causal 3, tracy_native 3, offline_report 2, scenario_trace_link 4, t3_stress 2 (116.77 s)",
+    "architecture_debt": "passed (24 files over 800)",
+    "surface_effects": "passed (41 CLI / 70 HTTP)",
+    "surface_coverage": "passed",
+    "pack_reseal": "passed (138 files)",
+    "api_all": "exit 0",
+    "fast_lane": {
+      "command": [
+        "python",
+        "tooling/test_lane.py",
+        "--lane",
+        "fast",
+        "--check-budget"
+      ],
+      "exit_code": 0,
+      "duration_s": 470.656,
+      "target_fast_gb": 6.96,
+      "duplicates_gb": 1.19,
+      "budget_ok": true
+    }
+  },
+  "remaining": [
+    "MCP/status/brief/report materialize full arrays before cap in some paths",
+    "report bundle raw-trace inclusion names the runtime manifest rather than enumerating chunks"
+  ]
+}

@@ -70,7 +70,7 @@
   - B029 科学计算能力配置：**本切片通过 AT064/AT065**。新增 `scientific.numeric.v1` profile、真实一阶 IIR estimator fixture 与冻结 golden contract（单位 V/rad、shape [8,1]/[6,1]、dtype float64、seed、atol/rtol=1e-12、状态更新顺序、±pi 边界）。测试先在独立副本运行 baseline harness，对 8 点完整动态轨迹与 6 点 phase wrap 全部与 golden 比对（max_abs_error=0，非只看最终 RMS），再通过 staging/approval/apply 重构为单一纯 `update` helper（不引入类层级），验证契约含 test_report（8 项边界/确定性检查）、两个 numeric_tolerance 与一个 invariant（units/shape/finite/range）；结果 accepted。profile 与 golden 摘要分别为 `sha256:a9814dd2…`、`sha256:9eb39701…`。AT065 记录三方案比较：不重构仍合法；最小提取为本次受控案例；类抽象未实现且无收益证据，不计完成。100k 样本实测 baseline median 13.5 ms、refactor 16.8 ms，输出相同，明确不宣称性能收益。证据 `docs/evidence/B029-scientific.json`，测试 `scientific_profile.rs`，说明 `adapters/scientific/README.md`、ADR-034。真实数据授权与比较模式已补齐（ADR-053）：`numeric_tolerance` 新增 `mode=ulp`（IEEE-754 位距，`max_ulps`）与 `mode=statistical`（mean/rms/max/p95 误差阈值），默认 `absolute_relative` 保持不变；`unit_mode=dimension` 用固定 SI 表解析乘除、整数幂与十进制 scale，`mm` 与 `1e-3*m` 等价，未知/仿射/对数单位返回 inconclusive 而非猜测；`semantics` 仅接受 `ieee754_elementwise`，`matlab` 明确 unsupported（NaN min/max、隐式扩展、列优先 reshape、colon/linspace、eps 默认）。真实授权数据：用户回复“授权”后，只读处理 `<private-dataset>.json`（342 行，sha256 `2b7cda9a…`，738,737 bytes），不复制原始/派生素材进仓库、不上传；两种独立提取（repr 与 .17g）在 statistical 全 0 阈值与 ULP max_ulps=0 下通过，`mm` vs `1e-3*m` 量纲通过、`m` 负控失败；模型 vs Monte Carlo 误差仅作无门禁观测（mean 0.409/ bias 0.00086 mm），不虚构阈值。新增 CLI `archmeld numeric-check`。证据 `docs/release-evidence/B029-real-data.json`、ADR-053，测试 `predicate` 单元 5 项、`scientific_profile.rs`、`trace_import_cli.rs`。后续又补齐 MATLAB 比较语义与可扩展单位（ADR-053 更新）：`nonfinite_policy=ignore_nan` 跳过 NaN 对并记录 `ignored_nan`（Inf 仍需符号/类型一致）；statistical 增加 `variance_max`/`stddev_max` 与 `normalization=sample|population`（sample 为 N-1，MATLAB 约定，少于 2 对返回 inconclusive）；`tolerance_model=matlab_eps` 使用实际 IEEE-754 间距 `eps(max|a|,|b|)` 乘 `eps_multiplier`；`unit_definitions` 允许契约声明最多 64 个可乘单位（基于内置表或其他声明，检测环、禁止遮蔽内置名），仿射/对数单位仍拒绝。MATLAB 表达式语言语义（colon/linspace、隐式扩展、列优先 reshape）明确划为 producer 责任并 unsupported，比较器不模拟也不宣称。测试新增 4 项（NaN、sample/population、matlab_eps、自定义单位），B029 比较语义闭合。
   - B030 七语言及混合项目完整验收：**AT066 passed；AT067 passed（七语言门禁）**。`examples/case-b/` 真实执行模拟 C++ 采集（明确无硬件）→ Python IIR estimator（真实 capture.csv）→ 静态 UI；真实 trace `case-b-pipeline` 3 spans 映射到 3 个源码 entity、0 unmapped且绑定 base snapshot；冻结契约检查 pipeline test_report、32 点完整数值轨迹（相对 C++ 输入 baseline `max_abs_error=0`）、units/shape/finite/range 与 UI 文档摘要；ChangeSet 仅改 estimator，capture/UI 哈希不变，独立 verification 后单独 accept，并导出校验通过的离线报告。证据 `docs/evidence/B030-e2e-case-b.json`。七语言矩阵新增三层真实证据：`B030-runtime-linkage.json`（VizTracer、V8 CPU profile、clangd 显式探针、JFR、EventPipe/speedscope、Go pprof 摘要、Rust 显式探针，各自真实执行、导入并映射到声明实体；采样工具标 lossy 与 loss notes）、`B030-medium-projects.json`（Lua 5.4.7、CPython asyncio、npm lib、OpenJDK java.util.concurrent、Newtonsoft.Json 13.0.3、Go net/http、CodeGraph crate，锁在 `adapters/languages/fixtures.lock.json`，archive/source digest 与真实 build/smoke 均通过）、`B030-rename-apply.json`（七组真实语义 rename 仅写 staging，经 prepared digest 双重批准与 journaled apply 落盘，前后构建/运行输出一致，同名无关符号与反射字符串未改）。矩阵 `docs/release-evidence/B030-language-matrix.json` 于 2026-11-27 在 0.21.2/HEAD `7474343d` 复跑，现为 AT067 passed、`r1_naming_allowed=true`、`blockers=[]`（UCRT64 GCC 16.1.0；旧 2026-10-31 证据已归档），并保留显式 limitations：C++ 全量 SCIP 仍需 Linux/WSL worker（Windows 仅 clangd）、JavaScript 与 TypeScript 均完成单独 rename apply、Case B 队列饱和/取消/模拟设备断开场景已由 `B030-case-b-scenarios.json` 覆盖（normal 32/32、slow 32/32、饱和 400/400 且 396 次背压、cancel 8 后停止、disconnect 错误显式）。说明 `docs/release-evidence/B030-release.md`；测试 `e2e_case_b.rs`、`language_matrix.rs`、`language_runtime_linkage.rs`、`language_medium_projects.rs`、`language_rename_apply.rs`。
   - B030 新增命令记录：`#b030-runtime-linkage`、`#b030-runtime-linkage-2`、`#b030-medium-projects-2`、`#b030-rename-apply-3`、`#b030-rename-apply-4`、`#b030-case-b-scenarios`、`#b030-language-matrix-2`、`#b030-language-matrix-3`、`#b030-full-regression`、`#b030-full-regression-2`、`#b030-full-regression-3`、`#b030-full-regression-4`、`#b030-full-regression-5`、`#b016-scenario-http`、`#b025-encrypted-backup`、`#b016-cli-scenario`、`#b030-rename-apply-5`、`#b018-declarative-checkers`、`#extension-tests-after-at067`。
-  - B031 双平台发行、更新与审计：**AT068 passed；AT069 passed；AT077 passed（2026-11-24，上游 0.21.2）**。新增 `archmeld` 离线 CLI 与 `archmeld-index` 一次性内存索引 helper（ADR-036）：`archmeld index` 用 pinned CodeGraph parser/indexer 直接生成 `archmeld-export-v1` NDJSON（不打开 RocksDB、不加载模型、不启动 watcher），捕获 snapshot 后经 bridge 导入账本；`archmeld report` 导出静态离线 bundle；`archmeld verify-report` 复核 4 个文件和 bundle digest。Windows GNU 与 Linux `rust:1.94.1-bookworm` release 双平台重新打包（CLI zip 现含 archmeld/archmeld-index/archmeld-serve/archmeld-mcp，VSIX 与 SBOM/checksums 同步更新）。真实 clean-prefix 测试：Windows 11 安装→索引（11 实体/8 关系）→导出→校验→Chrome headless 断网渲染成功；Ubuntu 24.04 容器安装→索引→导出→校验→静态 HTML 检查成功；升级/回滚/卸载、用户工程 marker 保留、VSIX 安装/卸载均通过。AT068 已 passed。剩余：Linux 渲染浏览器/VS Code host 未测（静态 HTML 已验证）；AT077 已于 2026-11-24 通过（合并上游 0.21.2 `ae4b2e54`，core/API 211/0/0、PHP 89/0/0、状态根/parser 13/0/0、端到端导出 3 文件/9 节点/9 边）；macOS 不支持（声明）。证据 `docs/release-evidence/B031-install-tests.json`、`B031-release-notes.md`、`B031-upstream-delta.json`、`UPSTREAM-0.21.2-2026-11-24.json`；ADR-035/ADR-036。发布级验收（Ubuntu GUI/VS Code host、macOS）按当前测试阶段要求延后，不作为项目测试阻塞。
+  - B031 双平台发行、更新与审计：**AT068 passed（Windows/Ubuntu CLI/container、VSIX 安装/卸载均通过）；AT069 passed；AT077 passed（2026-11-24，上游 0.21.2）**。新增 `archmeld` 离线 CLI 与 `archmeld-index` 一次性内存索引 helper（ADR-036）：`archmeld index` 用 pinned CodeGraph parser/indexer 直接生成 `archmeld-export-v1` NDJSON（不打开 RocksDB、不加载模型、不启动 watcher），捕获 snapshot 后经 bridge 导入账本；`archmeld report` 导出静态离线 bundle；`archmeld verify-report` 复核 4 个文件和 bundle digest。Windows GNU 与 Linux `rust:1.94.1-bookworm` release 双平台重新打包（CLI zip 现含 archmeld/archmeld-index/archmeld-serve/archmeld-mcp，VSIX 与 SBOM/checksums 同步更新）。真实 clean-prefix 测试：Windows 11 安装→索引（11 实体/8 关系）→导出→校验→Chrome headless 断网渲染成功；Ubuntu 24.04 容器安装→索引→导出→校验→静态 HTML 检查成功；升级/回滚/卸载、用户工程 marker 保留均通过；VSIX 在 <path> Files\Microsoft VS Code 真实安装/列出/卸载并通过。AT068 passed。剩余：Linux 渲染浏览器/VS Code host 未测（静态 HTML 已验证）；AT077 已于 2026-11-24 通过（合并上游 0.21.2 `ae4b2e54`，core/API 211/0/0、PHP 89/0/0、状态根/parser 13/0/0、端到端导出 3 文件/9 节点/9 边）；macOS 不支持（声明）。证据 `docs/release-evidence/B031-install-tests.json`、`B031-release-notes.md`、`B031-upstream-delta.json`、`UPSTREAM-0.21.2-2026-11-24.json`；ADR-035/ADR-036。发布级验收（Ubuntu GUI/VS Code host、macOS）按当前测试阶段要求延后，不作为项目测试阻塞。
   - B031 新增命令记录：`#b031-release-build-windows`、`#b031-release-build-linux`、`#b031-package-3`、`#b031-release-tests-8`、`#b031-package-4`、`#b031-release-tests-9`、`#extension-tests-validation-ui`。
   - B032 可持续本地 Agent 交接：**verified（AT070 passed）**。新增 `docs/OPERATOR_GUIDE.md`、`docs/HANDOFF_CHECKLIST.md` 与 `tooling/handoff_check.py`；真实接力演练读取 PROGRESS/evidence/命令记录，输出实际 HEAD/branch/工作树、下一任务、缺失证据/命令和 do-not-redo 列表。本次演练在 `archmeld/initial` / `644d535` 上：B030 AT066 passed、AT067 failed、B031 AT068 partial/AT069 passed/AT077 partial 均被正确识别；所有 progress 引用的 evidence 路径存在；历史命令 `#b020-*`、`#b022-*`、`#b023-*`、`#b024-*`、`#b025-*` 已补记录，缺失为 0；未把未完成项标成完成，R1 命名仍被 AT067 阻塞。证据 `docs/release-evidence/B032-handoff.json`（命令 `#b032-handoff-2`）。交接不保存秘密或无依据的“应该可以”，下一任务与 blocker 直接从 PROGRESS 读取。
   - 上游治理 U0/U1（2026-11-25）：**verified（本切片）**。新增根 `upstreams.lock.json`（CodeGraph 薄分叉、CodeBoarding/SCIP/LSP/traces/AOCI/Cytoscape/toolchain 的复用方式、pin、契约与更新策略；所有 `auto_follow/auto_merge/auto_pin_update=false`）与开发侧 `tooling/upstream.py`（`status/verify/check/patches/diff/drill/record`，默认只读，不 fetch/merge/push/改 pin）。导出契约加法升级到 `schema_version 1.1`：manifest 增加 `producer_commit`/`producer_dirty`，`format` 仍为 `archmeld-export-v1`；消费者接受 legacy 1.0 与任何 1.x、拒绝 2.0、校验 40/64 hex commit；commit 保留在 artifact/`BridgeReport`/`archmeld index` 摘要，暂不进入密封的 core `Producer` schema。`patches/codegraph/manifest.json` 对账 18 个上游路径（14 修改 + 4 新增，10 个条目），`patches --check` 为 0 unaccounted；补齐 Python alias、状态根 `crash_phase/index_state`、export helper、README 等此前未登记的补丁。修复过期工具：`upstream_delta_drill.py` 读取 registry pin、写 `ADAPTER-DRILL-*` 而不覆盖 `B031`、不再断言 AT077；`package_release/test_release/handoff_check` 从 registry/最新 `UPSTREAM-*.json` 派生 pin 与 AT077 状态。测试：tooling 20、bridge 9、export 1、probes 3；合成 drill baseline 0/mutated 101/restored 0；`diff --to upstream/main` 0 commits/0 conflicts。未改 pin、未合并、未 push、未编辑 `docs/archmeld/**`。证据 `docs/release-evidence/UPSTREAM-STATUS-2026-11-25.json`、`UPSTREAM-PATCH-MANIFEST-2026-11-25.json`、`ADAPTER-DRILL-2026-11-25.json`、`docs/evidence/upstream-registry-2026-11-25/`；命令 `#u0-upstream-tests`、`#u0-upstream-verify`、`#u0-bridge-tests`、`#u0-export-tests`、`#u0-probe-tests`、`#u0-adapter-drill`、`#u1-patches-check`、`#u1-upstream-diff`。下一可执行项：上游有新提交时跑 `upstream.py check/diff/drill`，drill 通过后再人工 `record`；不自动升级。
@@ -78,7 +78,18 @@
   - 上游契约门与周检 U2–U4a（2026-11-26）：**verified（本切片）**。U2：CodeBoarding 的 `analysis_schema_version` 改为可选（缺失记 `unversioned`；显式未知主版本在幂等 digest 前拒绝；记录 `metadata.tree_spec.version`），SCIP 读取 `Metadata.version` 并拒绝非 0 协议版本（`tool_info` 缺失仅 warning），AOCI 解析 `#Format-Version`/`#AOCI-ROOT-MANIFEST`（未知主版本/缺失头为 warning，entries 仍解析），`upstream.py verify` 新增 `adapters/traces/fixtures.lock.json` 的哈希/大小/producer/limitations/消费测试审计，registry 补充 `version_field`/`version_optional`/`allowed_protocol_versions`/`in_band_version` 并修正 scip/codeboarding/lsp/traces/aoci 的 tests 标签。U3：`LspSession` 保存 `initialize` 的 `serverInfo`，新增 `probe_initialize_result`/`capability_probe`（版本 token 匹配、缺 capability 时证据层 `degraded`，不改密封运行时 profile）；`TraceProcessorExpectation` + `perfetto_trace_via_processor_checked` 在版本/哈希不符时 fail closed，调用方可回退 in-process。U4a：`status --out/--fail-on-update`、`check --out`、remote 名失败后回退 `source.url` + `HEAD`，新增每周只读 `.github/workflows/archmeld-upstream.yml` 与 `docs/upstream/WEEKLY_CHECK.md` 证据模板（不含 `AT077`，避免覆盖真实 merge 证据）。验证：contract 测试 32/0、tooling 32/0、`upstream.py verify --skip-cargo` 为 `passed_with_warnings`（0 fail）、`status --remote` 显示 codegraph 已最新、codeboarding 落后（预期，pin 为固定 commit）、导出 1797 文件/28 省略/0 unclassified、私有扫描仅历史 warning。未改 pin、未合并、未 push、未编辑 `docs/archmeld/**`。证据 `docs/release-evidence/UPSTREAM-U2-U4A-2026-11-26.json`、`docs/evidence/upstream-contracts-2026-11-26/`；命令 `#u2-u3-contract-tests`、`#u4-upstream-tests`、`#u4-upstream-verify`、`#u4-upstream-status`、`#u4-upstream-check`、`#u4-public-export`、`#u4-public-verify`。下一可执行项：U4b（全部上游 release/npm/PyPI probe 与 behind 统计）可延后；按需重新导出公开快照。
   - 上游版本 probe 与回滚演练 U4b/U5（2026-11-26）：**verified（本切片）**。U4b 窄版：`upstreams.lock.json` 增加 16 个组件 probe（SCIP、LSP、traces、Cytoscape、AOCI、toolchain），`pin_from` 复用既有 lock；新增只读 `upstream.py probes`（`git ls-remote --tags --refs`、npm、PyPI、Go proxy；semver 排序；prerelease 默认排除；无法归一化记 `unsupported`；`behind` 固定 null；单 probe 失败为 warning）。实测 8 update、3 ok、5 skipped、0 warning；clangd/rust-analyzer/AOCI/toolchain 显式跳过并给出原因；不依赖 GitHub API/token，不改 pin。tooling 测试 43/0；证据 `docs/release-evidence/UPSTREAM-PROBES-2026-11-26.json`、`docs/evidence/upstream-probes-2026-11-26/`，命令 `#u4b-upstream-tests`、`#u4b-probes`、`#u4b-verify`。U5：新增 `docs/upstream/UPGRADE_PLAYBOOK.md`、`docs/upstream/ROLLBACK.md` 与只读 `upstream.py rollback-drill`（旧树 worktree 构建 + `git revert -m 1` 冲突探测；不写 registry/lock/pin，不调用 `record`）。以 `903bfe0a`（0.21.2 merge 的 first parent）为目标：quick matrix 217/0 passed；full matrix 的 core/API 211/0、bridge 3/0、probes 3/0、export example build 通过。`codegraph-php` 的 `0xC0000139` 与 `archmeld_state_root` 的 `server failed` 已复验为旧 winlibs/Strawberry 测试二进制缺 `__emutls_v` 符号/DLL 搜索顺序问题，不是 RocksDB；2026-11-27 用 UCRT64 重建后 PHP 89/89、state_root 1/1 通过。revert probe 在 `UPSTREAM_PATCHES.md`/`watcher.rs` 冲突并已记录（未解决、未提交）。未改 pin、未创建 tag、未 push。证据 `docs/release-evidence/ROLLBACK-DRILL-2026-11-26.json`、`docs/evidence/upstream-rollback-2026-11-26/`，命令 `#u5-rollback-full-matrix`、`#u5-rollback-quick-matrix`。下一可执行项：PHP/server 的旧失败已归因为旧 winlibs/Strawberry 二进制/DLL 搜索顺序；重建后 PHP 89/89、state_root 1/1 通过，不再需要 Linux worker。U4b/U5 无代码阻塞。
 - 上游 release-only 门禁（2026-11-27）：**verified**。`upstreams.lock.json` 将 codegraph 的 `source.ref` 置空，增加 `release`（0.21.2 无 tag；commit `ae4b2e54` + release notes）与 `update_policy.release_only/accepted_refs/forbidden_refs`；`tooling/upstream.py check/status` 不再比较 `upstream/main`，无 tag release 返回固定 pin 并标记 `release_only=true`，`diff`/`drill` 拒绝分支 ref。`AGENTS.md`、`docs/upstream/UPGRADE_PLAYBOOK.md`、`docs/adr/ADR-060-release-only-upstream-intake.md` 同步。测试 `tooling/test_upstream.py` 44/44；`upstream.py verify --skip-cargo` 0 fail。未改 pin、未合并 upstream/main、未 push。
-- 下一条可直接执行任务及依赖（项目测试阶段）：P01–P25 与 P17 map 已闭合；B030 AT067 已于 2026-11-27 在 0.21.2/HEAD `7474343d` 复跑通过（`blockers=[]`，证据 `docs/release-evidence/B030-language-matrix.json`）；下一步是 B000 Ubuntu 套件复核以及 Ubuntu GUI/VS Code host、macOS 决策。M2.5-B/D 已实现，E1/E2 已实现，E4a 为 no-go，E3/E4b 不提升。Windows GNU/UCRT64 RocksDB 已 59/59 通过；MSVC 未验证但非必需。AT077 已闭（2026-11-24）。
+- 2026-11-29 暴露面/权限闭合（项目测试阶段）：**verified（本切片）**。ADR-073（CI 退出码 0/1/2、help 分组与 `Writes:` 前缀、`surface-effects.json` 逐条 effects/capability、router/design 覆盖 41+14、per-tool `x-returns-target-content`、contract 1.2、两个 capabilities 交叉引用）、ADR-074（`--principal role:name:secret[@scope]`、capability/scope 中间件、`access_audit`、approver≠executor、`--allow-persisted-workspaces`）、ADR-075（`execution_grants`、`archmeld grant issue/list/revoke`、`POST/GET /v1/grants`、scenario 需 `--allow-scenario-execution` 且只认库内 grant、verify 需 verification grant）已实现；REMAINING §1.3 的 14 项全部关闭，profile 项记为无机制不适用（`tool_profile: null`）。验证命令 `#surface-closure-api-tests-2026-11-29`、`#surface-closure-core-tests-2026-11-29`、`#surface-closure-effects-check-2026-11-29`、`#surface-closure-coverage-check-2026-11-29`、`#surface-closure-pack-check-2026-11-29`、`#surface-closure-reseal-check-2026-11-29`、`#surface-closure-fast-lane-2026-11-29`；fast lane exit 0。证据 `docs/evidence/surface-closure-2026-11-29/RESULT.json`。契约版本 1.2；pack 138 文件已 reseal。残留（不阻塞）：token 过期/轮换、audit 保留/导出、grant TTL 策略、clap 无子命令 heading。
+- 2026-12-02 C# 测试 PATH 泄漏修复（项目测试阶段）：**verified（本切片）**。根因：`language_matrix`/`language_medium_projects`/`language_rename_apply`/`language_runtime_linkage` 把 `DOTNET_CLI_HOME` 指向一次性临时目录；.NET SDK 首次运行时把 `<home>/.dotnet/tools` 写入用户持久 `Path`（`DOTNET_ADD_GLOBAL_TOOLS_TO_PATH` 默认 true），临时目录删除后条目残留。修复：`support::dotnet_cli_env` 统一生成 `DOTNET_CLI_HOME` + `DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=false`，各测试进程 runner 再追加守卫；新增 `tests/dotnet_path_guard.rs`，禁止 `support::dotnet_cli_env` 之外出现原始 `DOTNET_CLI_HOME`；新增 `tooling/dotnet_path.py audit|apply|restore`。现场：用户 `Path` 424 项/31,299 字符，其中 399 个死 `.dotnet\tools`（340 `_archmeld_temp`、57 用户 TEMP、2 `<path> 25 项/1,081 字符，live `<path> 保留。受控验证：全新 `DOTNET_CLI_HOME` + 守卫真实 `dotnet build` 前后 Path 不变；清除后再审计 0 项。命令 `#dotnet-path-guard-test-2026-12-02`、`#dotnet-path-cleanup-2026-12-02`、`#dotnet-path-fast-lane-2026-12-02b`（fast lane exit 0，385 s）。证据 `docs/evidence/dotnet-path-cleanup-2026-12-02/RESULT.json`；本地备份不入仓。
+- 2026-12-10 工作区资源清理（Tier 1+2）：**verified（本切片）**。审计发现 `target` 126.4 GB、`_archmeld_temp` 24.2 GB、`_archmeld_tools` 12.6 GB；`target/debug/deps` 85.5 GB 中约 78.7 GB 是旧 hash 副本。新增 `tooling/clean_workspace.py`（默认 dry-run，白名单根目录，junction 不跟随，删除前写 manifest），执行 Tier 1+2：删除 152.7 GB（142.22 GiB），0 错误；F: 可用 49.47→187.58 GiB，`target` 126.4→9.65 GB，`_archmeld_temp` 24.2 GB→97 MB。保留 `dist` 发布包、pinned 工具链、最新 deps 与一份 RocksDB build。验证命令 `#resource-cleanup-fast-lane-2026-12-10`（fast lane，`--jobs 2`，exit 0，1,193 s；重建后 `target` 13.3 GB，F: 可用 183.8 GiB）。证据 `docs/evidence/resource-cleanup-2026-12-10/`。产品侧 state 的 WAL/空闲页问题仍留 Tier 4。
+- 2026-12-11 资源预算治理（Phase A/C/D1 + D2 core）：**verified（本切片）**。`[profile.test] debug=0` 使普通测试 60.4→30.9 MB；fast/core/server/parser 改用 `target-fast`，full/evidence 用 `target-canonical`；`test_lane` 默认 `-j 2`、parser/full 使用 `--lib/--tests` 抑制 examples、支持 `--check-budget`；`cargo_test` 的 fast lane 复用 RocksDB/lld/sccache overrides。工具链 `RUSTUP_AUTO_INSTALL=0` 且 `doctor`/`lock_toolchains` fail-closed；sccache 限额 2G。19 个测试 fixture 的 `TempDir` 移到 `Store` 之后，修复 Windows state 目录泄漏；`support::tempdir` 失败不再静默回退；self-analysis 退出清理。retention 在删除 snapshot 前补删 `entities`/`index_runs`，改为每候选独立事务；新增回归测试通过。D2 core：`Store::configure` 加 `journal_size_limit`/`wal_autocheckpoint`/`auto_vacuum`，新增 `checkpoint`/`storage_stats`/`close` 和 Drop checkpoint；index/trace/retention 后 checkpoint。新增 `archmeld storage status|compact`（compact 默认 dry-run，freelist>20% 才 VACUUM），surface-effects 36 CLI/70 HTTP，pack 已 reseal。验证：`#resource-budget-fast-lane-2026-12-11`（exit 0，1,052 s，target-fast 7.44 GB → keep-newest 后 4.77 GB/0 重复）、`#resource-budget-fast-lane-2-2026-12-11`（warm 428.5 s，5.59 GB，0.74 GB duplicates，预算通过）、`#resource-budget-fast-lane-3-2026-12-11`（D2 后 124.75 s，5.73 GB，0.86 GB duplicates，预算通过）、`#resource-budget-fast-lane-4-2026-12-11`（D2 CLI 首次 exit 1，单个 server lib 瞬态）、`#resource-budget-fast-lane-5-2026-12-11`（重跑 100.2 s，6.53 GB，1.24 GB duplicates，预算通过）；core 合并 no-go（64/66 测试名被 docs/baseline/tooling 引用）。证据 `docs/evidence/resource-budget-2026-12-11/`。仍待：runtime/audit/index-run retention、CAS GC CLI、migration 0022。
+- 2026-12-12 存储维护 D3（项目测试阶段）：**verified（本切片）**。schema 22 新增 `access_audit_retention`、`storage_runs` 与 audit/runtime/index-run/jobs/idempotency/retention_pins 年龄索引；schema 升级测试修正为 22。新增 `archmeld storage gc`（默认 24h grace，`BEGIN IMMEDIATE` + FK 跳过 + `objects/tmp` 清理，记录 `storage_runs`）与 `archmeld storage prune`（runtime/index-runs/audit/jobs/idempotency/events 显式年龄或序号；audit 删除前导出 NDJSON+SHA256 并设置 `resync_required` watermark；runtime 删除 run/子表/evidence/仅由该 evidence 支撑的 observed relation/artifact_refs，被 pin/claim/architecture/review/job/investigation 引用时保留）。所有 `--apply` 先检查 `state.sqlite3` 并持有 `.maintenance.lock`。`archmeld index` 默认在成功/失败路径删除中间 `index-runs/*.ndjson`，`--keep-export` 保留。验证：`drift_recovery` 6 项（GC grace、audit/index/jobs/idempotency/events prune、watermark/export）、`runtime_causal` 3 项（runtime retention + pin）、`index_tests` 导出清理、`cli_exit` storage gc/prune、schema 22 升级均通过；`check_surface_effects.py --check` 38 CLI/70 HTTP。证据 `docs/evidence/storage-maintenance-2026-12-12/`。
+- 2026-12-12 资源 D4（项目测试阶段）：**partial（策略落地，真实大 state compact 待样本）**。T3 的 `target/b026-t3/t3-trace.json` 在成功导入/断言后默认删除（失败保留；`ARCHMELD_KEEP_T3_TRACE=1` 可保留），实测 T3 1,000,000 events 通过且目录已清理；`clean_workspace.py` 现在覆盖 `ARCHMELD_BENCH_TEMP`（仅接受 workspace 父目录内的路径）。`_archmeld_temp` 当前 213 MB（目标 <500 MB）；新增 `clean_workspace --only-deps` 清理旧 `target` 的 1,530 个重复文件（2.55 GiB，0 错误），target 12.97→10.41 GB、重复 0 GB，F: 可用 175.35→177.9 GiB；最终 fast lane（`d37095f0`）exit 0、511.7 s，target-fast 6.0 GB/0.73 GB 重复，清理后 5.27 GB/0 重复，F: 可用 178.09 GiB。迁移后的 b016 副本 `storage status` 显示 WAL 0、freelist 0；`storage compact` 能识别旧库 `auto_vacuum=0`，`--apply` 一次性 VACUUM 后重开为 `auto_vacuum=2` 并记录 `storage_runs(kind=compact)`。大型 `b026-t2` state 已不在磁盘上，无法复现 952 MB→300 MB 的对照；保留为待样本验证项，不声称闭合。
+- 2026-12-19 执行授权生命周期与全 AI 凭证（项目测试阶段）：**verified（本切片）**。产品决策（ADR-076）：**人类 reviewer pilot 不纳入考虑，agent-only pilot 12 个 pi session 即 all-AI 工具的替代验证**；**Grant TTL**：scenario 默认 1h/普通上限 7d、verification 默认 24h/上限 30d，省略 expiry 套默认，`expires_at` 与 `expires_in_seconds`（CLI `--expires-in`）互斥；超限或 `no_expiry`（含 scenario）需 admin（HTTP `admin`/`--token`、CLI `--admin-override`）并记录 `expires_source`/`policy_exception`，legacy NULL 祖父保留；到期仅阻止新运行，续期生成新 `grant_id` 并记录 `renewed_from`、不修改旧行。**Revoke 取消运行中任务**：schema 30 为 `scenario_runs` 增 `grant_id/state/cancel_requested_at`、`verification_runs` 增 `grant_id/cancel_requested_at`；`revoke` 单事务写入活跃 scenario/verification 取消请求并返回 `affected_runs`/`cancelled_count`（二次幂等）；`CancelWatcher` 轮询账本支持 HTTP/CLI 跨进程取消（含 grant revoked 检测）；先优雅终止（SIGTERM/`taskkill /T`）等待 2s 再强制进程树清理；verification 拆分 prepare/execute/finish 阶段，HTTP 命令执行期间释放 Store 锁，被取消检查记 `cancelled` 且绝不通过/接收。**凭证与身份**：`principal_id` 改由 `role:name` 派生（secret 仅摘要匹配，重名/重复 secret 拒绝），secret 轮换重启保持身份；`archmeld-serve` 无认证 flags 时读取 `ARCHMELD_TOKEN` 与换行分隔 `ARCHMELD_PRINCIPALS`；MCP 保持本地 stdio tokenless 只读；默认单 harness principal，同时保留多 AI 角色分离职责能力；持久化 credential 表/逐凭证过期撤销与 host-agent provider identity 仍 defer。验证：core lib 54、core focused `grants` 5（TTL/续期/revoke affected runs）、`verification` 10（含取消检查）、`scenario_run` 2、`scenario_sandbox` 4、`causal_scenario` 1；API full `--lib --bins --tests` exit 0；`authority_http` 7（env/稳定 id）、`grants_http` 3、`scenario_http` 6（HTTP 与 CLI 跨进程撤销取消）、`verification_http` 2（HTTP 撤销取消执行中检查）、`cli_exit` 10（CLI TTL/admin）、`trace_import_cli` 10；fast lane exit 0，265.671 s，target-fast 7.03 GB/1.26 GB duplicates（预算通过）；架构债（24 files over 800）/surface effects（41 CLI/70 HTTP）/surface coverage/reseal pack（138 文件）通过。证据 `docs/evidence/grant-lifecycle-2026-12-19/`。仍待：MCP/status/brief/report 部分全量数组再截断；report bundle raw-trace 仅命名 manifest 未枚举 chunks；持久 credential 表与 clap heading。
+- 2026-12-19 产物生命周期架构基础（项目测试阶段）：**verified（本切片）**。新增 `artifact/` 注册表与 v2 chunked manifest/确定性 gzip；migration 29 新增 `working_copies`/`storage_policy`、`artifacts.artifact_kind`、`snapshots.payload_format`、`runtime_runs.artifact_format`；ChangeSet staging、验证/场景 sandbox、report/index 临时树接入 working-copy 登记/释放/TTL，`storage maintain` 负责过期回收、audit export TTL、helper cache 容量淘汰、GC/reclaim，`storage policy` 支持 TTL/缓存/预算；`import_batch` 发布/abort 自闭环 checkpoint/reclaim；`create_backup` 只复制 `artifacts` 索引中存在的 CAS 对象（跳过未索引孤儿）；GC 按 `artifact_kind` 展开 manifest 子节点；快照 `header-v2` 以压缩 CAS manifest 为文件清单唯一权威（`payload_json` 仅小头部，`files` 为可重建派生索引）；图 manifest v2 增加 per-bucket sidecar/bloom/summaries，`GraphReader` 以 digest 共享的字节有界 LRU 缓存按需读取，Store/query/context/cognition-map 改走懒加载，status/language counts 走 summary；资源不变量与 CLI 测试通过。仍待：runtime trace artifact 与 SQLite chunks 双表示、export proof 每快照完整 blob、部分 MCP/brief/report 全量数组再截断。
+- 2026-12-19 产物双表示闭合：runtime/export 清单（项目测试阶段）：**verified（本切片）**。runtime 导入改为单一 `runtime_trace_manifest`（`runtime_runs.artifact_format=manifest-v2`）+ `runtime_chunk` CAS 分块（spans 1024、links 1024、metrics 4096/chunk，按 digest 跨 run 共享），新导入不再写 `runtime_*_chunks` 表；manifest summaries 携带计数、capture、clock、causal 与每块时间边界，`timeline` 经共享有界 chunk cache 读取并按 `from_ns`/`to_ns` 跳过窗外块，`runtime_summary` 直接读 summary 并汇总 manifest+chunks 存储字节；旧 sqlite chunk 表与 legacy-v1 行保持双读。bridge export proof 按稳定行边界内容定义分块（FNV-1a、4KiB–128KiB、`export_chunk`），`export_proof` manifest 记录顺序/偏移/大小/行数/总长/原始 NDJSON `content_digest`，`evidence.artifact_digest` 指向 manifest，`resolve_export_proof` 精确重组并校验（含无尾换行/空输入），未变化区域跨快照复用，旧压缩整包兼容。新增 `export_chunk` 注册项与文档覆盖测试；同步 storage contract/OPERATOR_GUIDE/REMAINING_BLOCKERS 并 reseal pack（138 文件）。验证：core lib 54、resource_invariants 4、bridge_import 11、runtime_causal 3、tracy_native 3、offline_report 2、scenario_trace_link 4、t3_stress 2（116.77 s）；API `--lib --bins --tests` exit 0；fast lane exit 0，470.656 s，target-fast 6.96 GB/1.19 GB duplicates（预算通过）；架构债/表面效果/覆盖/pack 检查通过。证据 `docs/evidence/artifact-manifests-2026-12-19/`。仍待：MCP/status/brief/report 部分全量数组再截断；report bundle raw-trace 仅命名 manifest 未枚举 chunks。
+- 2026-12-19 资源未闭合项闭合（项目测试阶段）：**verified（本切片）**。**默认/自动 retention**：无 `retention_config` 时默认 keep 10 + capture 时自动引用保护 prune（无候选/保留项不写 audit 行），`archmeld storage retention` 查看/预览/`--apply` 配置 `--keep-snapshots`/`--auto-prune`；**诊断与账目**：`storage status` 增加 `blob_accounting`（referenced/unreferenced/orphan/missing/shared saved bytes，独立于 `component_bytes`）、`disk_free_bytes`/`disk_total_bytes` 与阈值 `warnings[]`（freelist>20%、WAL>256MiB、state>2GiB、unreferenced>64MiB、disk<1GiB 警告/<128MiB critical，`status=ok|warning|critical`）；**payload/索引表示**：row 表 payload 仅存非列字段（读取重建完整契约对象，旧 full payload 兼容），migration 26 删除冗余 kind/role 索引（schema 28）；**P2 图段**：migration 27 `snapshot_graphs` + migration 28 保留 legacy FK trigger，新快照 base graph 存为按源路径/call-site 分桶的 gzip CAS 段，规范化去掉 snapshot/config/run 后未变化 chunk 跨快照/跨 run 内容寻址去重；per-run backend refs/evidence/diagnostics 存单快照 overlay；后续 human/runtime 写入只写 delta rows，loader 合并；GC 通过 snapshot `artifact_refs` 根化 manifest/chunks/overlay/evidence。受控 lab（120 文件/90,080 B 源码，9600 实体/9599 关系，直接 batch import）：首快照 DB **47,362,048→937,984 B（50.5×）**、两快照 **94,117,888→1,077,248 B（87.4×）**、base 图 SQLite 行数 0、第二快照 CAS 仅 +65,780 B；行表示探针 38,498,304→26,836,992 B（1.43×）。证据 `docs/evidence/resource-closure-2026-12-19/`。
+- 2026-12-18 资源优化 P0（项目测试阶段）：**verified（本切片）**。修复分析产物膨胀的四个自锁点：`retention_references` 不再让派生 syntax evidence 永久 pin 快照，删快照时同步删 evidence `artifact_refs`；成功多批次 `run_batches(is_final=0)` 不再被误判 `active_import`；失败多批次导入调用 `abort_generation` 清理 staging/run_batches 并标 failed；staging 删除后以单事务 `incremental_vacuum` 回收空闲页。`archmeld index`/`refresh` 在未变化且索引选项一致时返回 `state=reused`（不跑 helper/不写快照）；`numeric-check` 只计算 artifact 摘要不写 CAS；`storage prune --snapshots-keep N` 暴露快照 retention；`storage status` 增加 `component_bytes`（caches/staging/sandboxes/backups）；helper spawn 失败清理 `index-work`。受控实验（120 文件/193,630 B 源码，9,600 实体/9,599 关系）：首索引 DB **78,213,120→47,362,048 B**，freelist 40.6%→**0**；未变化重索引 **1.65 s reused、0 新增行/对象**（旧行为冲突并遗留 9,500 staging 实体/9,599 staging 关系/19 run_batches）；单文件变更第二快照 DB 94,117,888 B、2 导出 6,100,802 B；`storage prune --snapshots-keep 1 --apply` 删除旧快照（实体 19,200→9,600、DB 47,525,888 B、artifact_refs 1），随后 `storage gc` 释放 3 对象 **3,034,905 B**，CAS 6,348,273→3,313,368 B。验证：core lib 44、api lib 6、api bin 19、drift_recovery 8（含 syntax evidence prune+GC、失败多批次 abort、freelist=0）、runtime_causal 3、query_api 6、diff_review 11、verification 9、cli_exit 7、trace_import_cli numeric-check、authority_http 4、http_contract 3；constraint/debt/surface 检查通过；fast lane **exit 0，557.3 s**，target-fast 6.0 GB/0.73 GB duplicates。证据 `docs/evidence/resource-optimization-2026-12-18/`。P1a 导出证明压缩：bridge 的 CAS export artifact 改为 gzip（zero-mtime、精确可解压 round-trip，`media_type=application/gzip`），同 120 文件夹具上原始导出 ~2.67 MB → **157,211 B**，首索引 CAS **3,226,955→376,965 B（8.6×）**，SQLite 47,362,048 B/freelist 0 不变；`bridge_import` 10 项含 gzip 往返断言通过；helper 成功退出调用 `crash_phase::clear()` 清理 `last-phase.<pid>.json`（`codegraph-server --example archmeld_export` cargo check 通过）。P1a fast lane exit 0、481.3 s（首次因重建后重复 2.22 GiB 超预算 exit 2，清理后重跑通过）；清理后 target-fast 5.22 GB/0 重复。P1b runtime 指标分块：schema 23 新增 `runtime_metric_chunks`（gzip JSON，每 4,096 样本一块），timeline/summary 透明兼容旧 `runtime_metric_samples` 行；T3（100k spans + 900k samples）DB **169,086,976→23,470,080 B（7.2×）**、导入 65,930→30,688 ms，raw artifact 81.7 MB 不变，combined 250.8→105.2 MB（2.38×）；runtime_causal/timeline/perfetto/tracy/t3 测试通过；P1b fast lane exit 0、644.4 s，target-fast 6.26 GB/0.96 GB 重复，清理后 5.3 GB/0 重复。P1c span/link 分块：schema 24 新增 `runtime_span_chunks`/`runtime_link_chunks`（gzip JSON，每 1,024 项；timeline 兼容旧行并用 span map 解析 link 时钟域）；T3 DB 再由 23,470,080→**4,812,800 B**（原始 169,086,976 的 35.1× 降幅），combined 86.5 MB，其中 raw trace artifact 81.7 MB 占 94%；runtime_causal/timeline/perfetto/tracy/t3 测试通过；P1c fast lane exit 0、614.9 s，target-fast 6.04 GB/0.74 GB 重复，清理后 5.31 GB/0 重复。P1d raw trace 压缩：schema 25 增加 `runtime_runs.artifact_raw_size`，normalized trace artifact 在 CAS 改为 gzip（`application/gzip`）；`runtime_summary.artifact_size` 保持原始大小并新增 `artifact_stored_size`，报告 bundle 使用 `.json.gz`，tracy 测试解压读取；T3 artifact **81,728,764→4,135,840 B（19.8×）**，physical trace state（artifact+DB）**250.8→8.95 MB（28×）**，DB 4,812,800 B；导入 36.9 s；runtime/report/CLI 测试通过；P1d fast lane exit 0、482.0 s，target-fast 6.04 GB/0.73 GB 重复，清理后 5.31 GB/0 重复。P1e helper 缓存卫生：`runtime_deps` 重建 `RuntimeCalls` 断边并去重（新增重复运行测试通过），helper 启动 `sweep_orphans()`、成功退出 `clear()`；`storage prune --clear-index-cache --apply` 清理可重建 `index-graph`/`codegraph` 缓存（core/CLI 测试通过）；P1e fast lane exit 0、430.6 s，target-fast 6.3 GB/1.03 GB 重复，清理后 5.26 GB/0 重复。剩余清理（2026-12-18）：删除 legacy `target` 整树 10.06 GB/29,480 文件（全局 pass 另清其 build/release 1.12 GB）、`target-canonical` 2.32 GB、`target-fast` 0.10 GB+core 验证后重复 0.18 GB、`_archmeld_temp` 目录与散落文件 247 MB、sccache cache 1.65 GB，合计 **15,685,013,259 B（14.61 GiB），0 错误**；所有删除前写 MANIFEST 且 junction-safe。清理后 `target` 移除、`target-fast` 5.14 GB/0 重复、`target-canonical` 1.22 GB/0 重复、temp ~2 MB、F: 可用 **164.94 GiB**、C: 14 GiB；`test_lane --lane core --check-budget` 清理后 exit 0/333.1 s。证据 `docs/evidence/resource-cleanup-2026-12-18/`。仍待：默认/自动 retention、每快照全量图行与 P2 图段重构、payload/索引表示压缩。
+- 下一条可直接执行任务及依赖（项目测试阶段）：2026-11-29 §1.3 暴露面/权限闭合已提交（ADR-073–075），下一步仍是用户提供两名人类 reviewer 时执行人类 pilot；如需完整 canonical server 证据，在更大页面文件/内存的主机上重跑 full lane。B030 AT067 已于 2026-11-28 在 HEAD `fd5c8758` 复跑通过；B000 Ubuntu 套件沿用 2026-11-27 证据（上游 pin 未变）。M2.5-B/D、E1/E2 已实现，E4a 为 no-go，E3/E4b 不提升。AT077 已闭（2026-11-24）。
 - B016 测试：核心全量 21 个测试二进制共 69 passed / 0 failed / 1 ignored（该次 Java 仍被忽略）。新增 `runtime_causal` 2 项（显式映射与不提升候选、多时钟不全序）、`causal_scenario` 1 项（真实双进程 correlation + 取消进程树）、`scenario_run` 取消测试；LSP shutdown 改为对已退出根的残留后代按 PID 清理并轮询确认（修复并行负载下 rust_pack 的瞬态孤儿误报）。命令记录 `baseline/commands.ndjson#b016-core-tests-4`（含 cwd/argv/退出码/日志哈希）。
 - B016 native trace 测试：`perfetto_native` 5 项（真实 Perfetto 夹具的 slices/counters/states、未闭合状态 loss、映射与无关系、probe/Chrome 校验）、`tracy_native` 3 项（zone/plot、原生 .tracy 保留与 artifact_ref、声明损坏拒绝）、`trace_import_cli` 3 项（CLI Perfetto 导入、Tracy 保留、unbound/config 拒绝）；核心+API 全量 126 passed / 0 failed / 0 ignored（57 个结果段）。证据 `docs/release-evidence/B016-native-traces.json`，fixtures `adapters/traces/fixtures.lock.json`；命令记录 `#b016-perfetto-tests`、`#b016-tracy-tests`、`#b016-trace-import-cli-tests`、`#b016-cli-perfetto-import`、`#b016-cli-tracy-import`、`#b016-perfetto-probe-build`、`#b016-perfetto-capture`、`#b016-tracy-client-build`、`#b016-tracy-capture`、`#b016-full-regression-2`。
 - B013 测试：Java 测试取消 `#[ignore]` 后核心全量 21 个二进制 70 passed / 0 failed / 0 ignored；命令记录 `baseline/commands.ndjson#b013-java-core-tests`。JDK 25 下载/解压命令记录 `#b013-jdk25-download`、`#b013-jdk25-extract`，归档哈希与 Adoptium 固定发布一致。
@@ -409,3 +420,277 @@ is unexercised but not required for this path.
   （state=ok）、`doctor --json`（failed=0）、`upstream.py verify --skip-cargo`、
   `patches --check`、`reseal_pack --check`、公开导出与守卫自测均通过。
 
+- Palimpsest 反馈实现（2026-11-28）：按六条反馈完成一轮证据与输出修正。
+  - change brief：`findings` 只含 changed/added/deleted；新增 `context`、逐文件
+    `gaps`、`budget`/omitted 计数；candidate incoming 不再升为 high；next action
+    绑定 snapshot。证据 `brief.rs` 测试 10 项（含调用者 context、unmapped gap、
+    预算截断）。ADR-062 / `contracts/archmeld/mcp-brief-budget.patch.json`。
+  - review/diff provenance：新增 `provenance.base/candidate`（Git commit、head
+    tree oid、content tree digest、config/environment/exclusions/policy、
+    index-run analyser）、candidate dirty、tree_equivalent、base/candidate side
+    标签；`diff_snapshots` 在 unchanged 路径也保留身份，并修正 relation-only
+    变化仍报 unchanged 的问题。ADR-063 / `review-provenance.patch.json`。
+  - 结构 diff：文件 move 按 blob digest 识别；relation 按稳定端点键 diff；
+    有界路径收敛（depth≤4、expansion cap）标 hypothesis；`owns`/`writes`
+    存在时报告 ownership，否则 coverage=none；entry points 明确 unavailable。
+    `review-diff --candidate-snapshot` 支持 snapshot-to-snapshot。ADR-065 /
+    `review-structural-diff.patch.json`；export 契约补充 Reads/Writes 等外部
+    producer 可用词汇，并注明 CodeGraph 0.21.2 不产生它们。
+  - architecture rules：`ArchitectureRule` 新增可选 `source` 与 `exceptions`；
+    exception 按 violation key 匹配，报告 `excepted`/`unused_exceptions`/
+    `exception_changes`；required rule 不伪装 passed。ADR-064 /
+    `architecture-rule-exceptions.patch.json`；新增 revision 测试。
+  - 成本与保留：`index`/`refresh`/`review-diff` 增加 timings；`diff_snapshots`
+    增加 reuse/invalidation，`index_mode` 由 analyser 是否存在推导；
+    `review-diff --persist` 写 `review_reports` 并 pin snapshots，
+    `--report` 读取；`--freeze --persist` 把 changed/added 候选字节写入 CAS 并
+    pin object，不创建 snapshot、不改 latest。迁移 0020；ADR-066/067。
+  - 基准：`review_benchmark` 200 文件、3 候选、capture/review/diff；
+    证据 `docs/evidence/perf-review-2026-11-28.json`，命令
+    `#perf-review-2026-11-28-c`；明确不测 graph index/parse，且非增量。
+  - 验证：`cargo test -p archmeld-core --lib` 36 passed；brief 14、diff_review 6、
+    blueprint_rules 4、bridge_import 10、drift_policy 3、drift_recovery 3、
+    mcp_stdio 1、scenario_http 4、CLI 9 均通过；`cargo check -p archmeld-core
+    -p archmeld-api --all-targets --locked --offline` 通过；`cargo doc -p
+    archmeld-core --no-deps` 通过；`test_lane.py --lane fast` exit 0（94 s，
+    命令 `#closure-fast-lane-2026-11-28-c`）。未运行完整 `test_lane --lane full`。
+  - 限制：增量索引未实现；freeze 只覆盖 changed/added 文件；真实 read/write
+    证据仍依赖外部/未来 producer；reviewer study 只有协议，未执行。
+
+- 完整闭合（2026-11-28，HEAD `fd5c8758`）：在 Palimpsest 反馈闭合之上完成
+  Tier A + human evidence + I1 增量解析，并重建发布证据。
+  - MCP status：`s2` 游标绑定 project/base snapshot/workspace 内容/页大小，
+    changed/added/deleted 独立分页；辅助 freshness 数组计数 + top-20。
+    `mcp.rs` 单测 6 项（1000 changed 分页可到底、数组独立游标、换 workspace/
+    snapshot 拒绝旧游标）。
+  - brief：四配方统一 `confirmed/candidate/unknown/stale/findings/context/gaps`；
+    `declared` 保留别名；finding 带 `confidence`；map 应用 findings/gaps 预算，
+    invalid map 有 findings、missing 有 gaps；project/change/map 顶层都有
+    coverage/verification/budget。`brief` 测试 15 项。
+  - review report：`review-report list|delete`；8 MiB 上限；报告与 pins 同事务；
+    读取校验 output digest 与 base/candidate/mode/report_id 身份；删除释放
+    snapshot pins 与不再被引用的 freeze pins；GC 把报告内 `blob_digest` 当根。
+    report 单测 3 项 + `diff_review` 生命周期测试。
+  - provenance：非 git `git_state=unavailable/dirty=null`；子目录输出
+    `head_tree_scope=workspace_subtree` 与 subtree oid；快照 diff 无 workspace
+    时 `head_tree_basis=unavailable_no_workspace`；同 digest 多组改名标
+    `ambiguous_move`；同快照 early-return 加 schema 且 paths coverage=not_run。
+  - rules：custom_contract key 含 assertion/limit；exception_changes.changed
+    比较 id/introduced_revision/reason/scope_ids/expires_revision/source；
+    重复 rule id 拒绝；path result cap 与 expansion cap 分开报告；ADR-064 与
+    contract patch 写明 scope_ids 为 audit-only。
+  - human evidence：`archmeld evidence import-human`；只写
+    `kind=human/basis=human/resolution=declared`，attestation 入 CAS，
+    scope/entity/anchor 校验，幂等 relation id；structural diff 显示
+    `basis=human` 的 owns/writes。ADR-069 + contract patch + 3 项测试。
+  - I1：稳定 `<state>/index-work/<project>` 物化 + 项目级 persistent CodeGraph
+    + IndexState 续用；删除扫描；导出 manifest 增加
+    `index_mode/files_reused/files_deleted/storage/state_loaded`；失败回退
+    in-memory 全量并清空 IndexState；退出前 flush 持久化节点/边计数器
+    （首次记录暴露的边计数器覆盖缺陷）。ADR-070。
+  - I1 验证：`tooling/verify_incremental_index.py` 用真实 helper 跑
+    full → 1 文件变更 → 删除 → 改名 → 坏图回退；所有 checks 为 true
+    （节点/边集合与全量一致、删除路径消失、rename 新路径出现）。
+    命令 `#i1-incremental-2026-11-28-b`；首次 `#i1-incremental-2026-11-28`
+    exit 1 保留为缺陷记录。
+  - 验证：targeted core+api 套件 exit 0（`#closure-targeted-tests-2026-11-28`）；
+    fast lane exit 0（`#closure-fast-lane-2026-11-28`）；AT067 evidence lane
+    四组 + verifier 在 HEAD 通过（`b030-*-perf-20261128-012425`）；
+    `doctor --json` failed=0（`#doctor-2026-11-28-e`）；patches/reseal/
+    upstream verify 通过；B031 CLI/container 安装、clean index、report、
+    headless Chrome 通过（`#test-release-2026-11-28-d`，AT068=partial：
+    VSIX 因本机无 VS Code 记 blocked_external）；双平台二进制在
+    `fd5c8758` 重建且 commit_consistency=true（`#package-release-2026-11-28-d`）。
+  - 保留：Ubuntu GUI/VS Code host 与 macOS 为 R1 之外（不支持/未测试）；
+    VSIX 已在本机 D: 的 VS Code 上真实安装/列出/卸载通过（AT068 passed）；
+    agent reviewer pilot 已跑 12 个 pi durable session（B 6/6、A 3/6，
+    A 有 2 个把 candidate 说成 resolved），证据
+    `docs/evidence/reviewer-pilot-2026-11-28/`；这不是人类研究，仍需两名
+    人类 reviewer 才能做人类结论；
+    B000 Ubuntu 套件本轮未重跑（上游 pin 未变），沿用既有证据；
+    full lane 以 --jobs 1 尝试：core+API 共 82 个测试二进制 0 failed，随后
+    codegraph-server --lib 的 canonical source-RocksDB 编译因 16 GB 主机页面
+    文件不足（os error 1455）中止；记 blocked_external，证据
+    docs/evidence/full-lane-2026-11-28/，不声称 full lane 通过。
+
+- 自分析复跑（2026-11-28，HEAD `e3f9ad2b`，快照
+  `sha256:df7eb174e9700e0865843b6f05da7c0d466c20ee69beee8496e0ef0449143f15`）：
+  在干净工作树上用 `fd5c8758` 构建的 release 二进制执行
+  `index --include-dir examples` → `status` → `self_analysis_acceptance`，
+  **24/24 passed，0 failed**。指标：2017 文件、11,286 entities、47,531
+  relations、47 implements（25 deferred resolved，0 ambiguous）、69 个
+  examples 实体、803 个解析文件（rust 576 / python 74 / typescript 53 /
+  kotlin 39 / toml 49 / bash 8 / cpp 4）、0 diagnostics、3 个 Kotlin
+  `jetbrains/` parser error 路径；index_mode=full_parse（首次），64.3 s；
+  acceptance 19.9 s。证据 `docs/evidence/self-analysis-2026-11-28/`，命令
+  `#self-analysis-2026-11-28-clean`。首次手工运行 22/24：examples 被默认
+  exclude_dir 排除、status 看到 run_cmd 自身追加的 commands.ndjson；已由
+  `tooling/self_analysis_run.py` 在干净树内先观察、再追加记录修正。
+
+- 自架构审计（2026-11-28，HEAD `e3f9ad2b`）：结论是**功能无已知失败**
+  （24/24 自分析、fast lane、B031/AT067 通过），但存在结构性债务：
+  `Store` god object（`store/mod.rs` 1,567 行、44 个 pub 方法；store 外
+  19 个文件共 87 处直接 SQL）；`cli.rs` 3,054 行/22 个顶层命令（25 个
+  叶子）、`api/lib.rs` 1,862 行/57 handlers；`CoreError` 物理上曾位于
+  `surface/error.rs`（本轮已移至 `src/error.rs`；42 个文件使用）；8 份
+  `short_hash`、2 份 content-tree
+  digest、三套 diff 摘要；
+  233 个含 `Value` 的函数签名；10 个 300–650 行的核心函数；测试外 67 个
+  `unwrap/expect`（context 10、runtime import 8、claims 8）。Rust
+  `use crate::` 模块图**无环**（无 SCC），`evidence` 是 hub（ops 18、
+  change 17、surface 14、analysis 9）；`static_call_candidate` 图出现的
+  61 文件 SCC 含 `fs::rename → lsp::rename`、`drop` 等误配，不能当作架构
+  环证据。详细证据与分级整改建议见
+  `docs/assessments/SELF-ARCHITECTURE-AUDIT-2026-11-28.md`。
+
+- 结构债整改 P0–P2（2026-11-28，ADR-071）：先修 **SCIP length-delimited
+  整数溢出**（恶意 varint 可让导入进程 panic；现返回 `invalid input`），
+  再把 `CoreError` 移到 `src/error.rs`、统一 `hash::short_*` 与
+  `snapshot::content_tree_digest`、移除 `mem::forget` 无效调用，并加固
+  runtime import / predicate / blueprint / context 的不可信输入 unwrap。
+  `Store` 增加 idempotency、snapshot file、latest-revision 类型化入口，
+  store 外 `INSERT INTO idempotency` 从 18 降到 0，单行 `store.conn` 从
+  87 降到 71，`tx.*` 从 70 降到 61。入口拆分：`cli.rs` 3,054 → 64 行
+  （`src/commands/<domain>.rs`），`api/lib.rs` 1,862 → 350 行
+  （`src/routes/<resource>.rs`）；clap 命令树测试固定 22 个顶层命令与 7 个
+  嵌套叶子。大函数：`check_rule` 626 → 32、`diff_snapshots` 427 → 106、
+  `create_context_pack` 650 → 148、`change_brief` 531 → 228（160 行是
+  警戒线，不作为硬门禁；剩余为输出组装与预算尾部，记入 REMAINING）。新增
+  `tooling/check_architecture_debt.py` 并在 fast lane 做单调 ratchet；
+  基线 `docs/assessments/DEBT-BASELINE-2026-11-28.json`。证据命令
+  `debt-phase1-fast-2026-11-28`、`debt-phase2-fast-2026-11-28`、
+  `debt-phase3-fast-2026-11-28`、`debt-phase4-fast-2026-11-28` 均在
+  `baseline/commands.ndjson`。完整设计见
+  `docs/adr/ADR-071-internal-structure-maintenance.md`。
+  - 复核：evidence lane `debt-phase5-evidence-2026-11-28-b` 通过（B030
+    四份 gate JSON 在新 HEAD 重跑，状态仍为 passed/verified）；clean-tree
+    自分析 `debt-phase5-self-analysis-2026-11-28-f` 为 **24/24**
+    （HEAD `95a83c73`，snapshot `sha256:ffcb025e…1a0a56`，2,078 files /
+    11,405 entities / 47,895 relations，index 60.1 s，acceptance 21.5 s；
+    证据 `docs/evidence/self-analysis-2026-11-28-f/`）。runner 最初在
+    `status` 之前写证据文件、导致其把自身输出算作 added（b–d 为 23/24），
+    已改为在 `status` 之后写并把最终产物放在 workspace 外；失败记录保留。
+  - 公开快照：2026-11-28 从私有 `6ec79a37` 脱敏导出本切片（2,075 文件 /
+    省略 43，`verify-export` passed、unclassified=0；私有数据集标识经未跟踪
+    map 替换，SCIP 索引沿用上一份已中性化公开导出），作为单快照提交
+    `8e69b716`（父 `bf6e4a6f`，tree `352019e6…`）推送到
+    `public-snapshot-2026-11-28`；PR 4 以 merge commit `8582d17c` 合并进
+    `origin/main`，合并后删除该分支，guard 与 PR review 均 success。证据
+    `docs/release-evidence/PUBLIC-SNAPSHOT-2026-11-28.json`；命令
+    `#public-snapshot-2026-11-28-merge`、`#public-snapshot-2026-11-28-remote`。
+  - 暴露面结构分析（2026-11-28）：MCP 为 8 个只读工具（17 个契约工具中
+    10 个需外部 grant、`approval_exposed=false`）；CLI 22 个顶层命令
+    （无 approve/apply/gc/prune）；HTTP 62 条路由/65 个操作是唯一决策面。
+    唯一被强制的“人类确认”边界是 `archmeld-serve` 的 bearer token，
+    approval 只记录 `actor` 字符串，不验证身份。认知负担来源（帮助未分组、
+    两个 capabilities 同名不同义、openapi 设计契约 43 个操作与现役 65 个
+    操作不一致、scenario grant 为自述、token 全权、继承的上游工具文档
+    并存）与建议 R1–R6 见 `docs/assessments/SURFACE-MAP-2026-11-28.md`；
+    待办与关闭条件见 `docs/REMAINING_BLOCKERS.md` 第 1.3 节。本轮无代码与
+    契约变更。
+  - 暴露面社区调研（2026-11-28）：核验 MCP 规范（annotations 仅为
+    hints，客户端须视为不可信）、Claude Code 六种权限模式（v2.1.283+
+    交互式默认 auto + classifier，plan 模式强制）、GitHub Copilot（agent
+    不能批准/合并自己的 PR，发起人也不能批准）、Stripe agent key（自动受
+    approval rules 约束），并汇总 Terraform saved plan、K8s server
+    dry-run、AWS 权限求交、Flyway checksum、NIST CM-5(4)、clig.dev 摩擦
+    分级、GitHub MCP / Supabase / Cursor-Jira / mcp-remote CVE 等实践与
+    事故。结论：ARCHMELD 的只读 MCP、工件绑定审批、handle 授权、dry-run
+    默认已对齐；差距集中在决策凭证粒度——需要“读/写分凭证”和
+    “批准者 ≠ 执行者”。详见
+    `docs/assessments/SURFACE-PRACTICES-2026-11-28.md`；未验证项已在该文
+    标注。仍无代码与契约变更。
+  - 工具生态调研（2026-11-29）：按“代码证据工具”生态位核验 LSP（rename
+    返回 WorkspaceEdit，applyEdit 是 server→client 且由客户端执行）、
+    gopls MCP（8 个工具全只读，rename 也只返回 edits）、SCIP/Sourcegraph
+    （索引工件与上传/发布分离，MCP 只读且需 mcp scope 与 MCP#ACCESS）、
+    Semgrep（默认只扫描、--autofix 显式、MCP 无 autofix 且限制 workspace
+    内路径）、filesystem/GitHub MCP（--read-only 从注册表摘除，且优先于
+    显式工具选择）、Serena/Git MCP/Postgres（只读不是沙箱的反例）、CLI
+    check/write 与退出码约定（prettier、git diff --exit-code、semgrep
+    0/1/2、terraform plan -detailed-exitcode）。结论：ARCHMELD 形态接近
+    gopls/SCIP，只读 MCP 与工件绑定审批正确；作为工具最缺的是 CI 退出
+    契约（review-diff/map check/status），其次是启动时根绑定与 scenario
+    门禁；token 分层仍要做但排在其后。详见
+    `docs/assessments/TOOL-ECOSYSTEM-PRACTICES-2026-11-29.md`；待办与顺序
+    见 `docs/REMAINING_BLOCKERS.md` 第 1.3 节。仍无代码与契约变更。
+  - REA 案例研究（2026-11-29）：按用户指定的 morluto/rea（v6.10.1，MIT，
+    TypeScript，2026-11-28 时 481,869 stars / 116,966 forks）核验其工具
+    设计。要点：一个 CLI + 一个 MCP 共享 workflow；工具按 inspect/search/
+    trace/compare/workflow/observe 分形状，不混 discovery/execution/mutation；
+    效果以机器可读 flags 声明（readOnlyHint 含 session state、
+    destructiveHint 覆盖 executesForeignCode/mutatesDevice、
+    launchesProcess/writesFilesystem），并明确“不做逐调用授权，确认由 MCP
+    宿主负责”；只有 setup 有 plan + 审批（`planned` 0、`cancelled` 0、
+    `needs_confirmation` 1，检测不等于许可，写前再检查）；不可信目标内容在
+    `_meta.provenance.untrusted_content` 标记且错误也带；结果返回 canonical
+    Evidence + structuredContent + evidence_id；admission limit 与 delivery
+    budget 分开；安全边界自述“不是 sandbox，也不是多租户授权服务”。
+    对 ARCHMELD 的可采纳项 E1–E7（effect manifest、`_meta` 标记、检查类退出
+    契约、init plan、admission/delivery 文档、非目标声明、structuredContent）
+    见 `docs/assessments/REA-CASE-STUDY-2026-11-29.md`；待办已入
+    `docs/REMAINING_BLOCKERS.md` 第 1.3 节。仍无代码与契约变更。
+  - 只读 MCP 面评审（2026-11-29）：在真实账本（2,078 文件 / 11,405
+    entities / 47,895 relations）上测量并对契约逐字段核对。架构合格
+    （8 个只读工具、快照绑定、cursor 绑定、source 只读 CAS、context
+    4k token 预算），但实现一致性不足：initialize 无条件返回 MCP
+    2024-11-05 且传输为手写 JSON-RPC（契约却写官方 SDK + 协商）；
+    source.max_bytes（schema 64k/default 4k vs MCP 默认 200k、core 上限
+    1MiB）与 context.budget_tokens（schema 1MiB/default 200k vs core
+    128..=64k）互相矛盾；inspect(snapshot) 一次返回 571,644 B（约 140k
+    tokens），source 默认 200KB，query 无字节预算，status/review full
+    绕过预算；错误结果不带不可信标记，_meta 无 provenance；inspect/review
+    不能指定 project_id，next_actions 不带 scope；审计缺耗时/结果大小/
+    scope/request id；整块读 blob。改进分 P0（协议协商、schema 单一来源、
+    统一交付预算、_meta 标记）到 P2（文件窗口、范围读取、路径脱敏、
+    进度/取消）。详见
+    `docs/assessments/READ-ONLY-SURFACE-REVIEW-2026-11-29.md`；待办已入
+    `docs/REMAINING_BLOCKERS.md` 第 1.3 节。仍无代码与契约变更。
+  - 已实现未暴露盘点（2026-11-29）：静态比对 core/CLI/HTTP/MCP 四个面，
+    发现 7 项高价值只读能力已实现且有测试但 MCP 拿不到：快照内文件窗口
+    （`read_source_file` + `POST /v1/source/file`）、运行时时间线/摘要
+    （HTTP，契约已声明 `runtime_run` 但 inspect 未接）、架构 check/diff
+    （HTTP）、changeset diff（HTTP）、investigation 读取（HTTP）、
+    map check/status（CLI）、持久化 review report 读取（CLI）。另有 9 项
+    只读运维能力仅 HTTP（drift/retention/lease/interrupted/events/
+    verifications 列表/changesets 列表/scenario get/provider capabilities），
+    建议折进 status 或保留 HTTP。写/决策/执行/密钥面已在 core/CLI/HTTP
+    实现但未进 MCP，判断为正确。发现契约过度声明：`archmeld_analyze`
+    映射的 `startAnalysis` 在 core/CLI/HTTP 都没有实现，capabilities 却
+    标为 `requires_grant` 并声称“via HTTP API or local CLI”；另
+    `context.non_goals`/`changeset_id` 在 core 可用但 schema 未广告，
+    `list_roots`/`list_sessions` 仅测试可达。建议 E1–E10（文件窗口、
+    runtime run、review 扩展、arch 检查、investigation、map、report、
+    roots/sessions、capabilities 真值、surface 覆盖测试）。详见
+    `docs/assessments/IMPLEMENTED-NOT-EXPOSED-2026-11-29.md`；待办已入
+    `docs/REMAINING_BLOCKERS.md` 第 1.3 节。仍无代码与契约变更。
+  - 暴露面改进实现（2026-11-29，ADR-072）：MCP 升级为 dual-era——
+    legacy `initialize`（2024-11-05 / 2025-06-18）+ modern `2026-07-28`
+    （`_meta`、`server/discover`、`-32022`、`resultType`、`ttlMs`/
+    `cacheScope`），成功与错误结果都带 `_meta.provenance.untrusted_content`；
+    `structuredContent` 与 `outputSchema` 生效。`archmeld_context` 在 MCP
+    下改为不写 CAS（保留 `context_digest`、省略 `pack_artifact`），
+    `readOnlyHint`/`write_access=false` 现在为真。预算：`inspect` 默认
+    summary + `max_items`/`max_bytes`/`cursor`，snapshot files 与 change
+    operations 可分页；`status`/`review detail=full` 输出 effective 上限与
+    truncated；`source` 默认 16,000 B；review diff 有总上限。能力：source
+    支持快照相对 path/line 文件窗口；review 支持 candidate snapshot、
+    changeset diff、report_id/list_reports；inspect 新增 investigation 与
+    runtime_run；新增第 9 个只读工具 `archmeld_check`
+    （architecture/architecture_diff/map）；status 增加 roots/sessions 与
+    `include_ops`（lease/interrupted/drift/retention/events）。契约升到
+    1.1（18 个声明工具、9 个实现、新 OpenAPI operation 与
+    `surface-coverage.json`），`check_pack.py` 上限 20、S11 同步；
+    `reseal_pack.py` 写入 137 文件并包含 manifest 校验和。
+    `archmeld_analyze` 标为 `not_implemented_anywhere`。验证：
+    `mcp_stdio` 3 项（含 dual-era、context 无 CAS、文件窗口、分页 inspect、
+    review 来源、map check、status ops）、`security_mcp`、`onboard` 6 项、
+    core `source_file_api`/`runtime_timeline`/`changeset_stage`/
+    `context_pack`/`blueprint_rules`/`interpretation`/`cognition_map`
+    全部通过；`check_surface_coverage.py` 通过（9 tools / 13 kinds / 34
+    HTTP read ops）。`check_pack.py` 除遗留的 `AT067 passed`（HEAD 已存在，
+    与本切片无关）外全部通过。命令
+    `#mcp-surface-tests-2026-11-29`、`#surface-coverage-2026-11-29`、
+    `#pack-reseal-check-2026-11-29`、`#surface-fast-lane-2026-11-29`。
+    仍保留 REMAINING 第 1.3 节的 CI exit contract、approver 分离、help
+    分组、contract-vs-router、token 分层等后续项。

@@ -30,8 +30,8 @@ static EVIDENCE_LOCK: Mutex<()> = Mutex::new(());
 const P: &str = "project.b017";
 
 struct Fixture {
-    _dir: tempfile::TempDir,
     store: Store,
+    _dir: tempfile::TempDir,
     root: PathBuf,
     snapshot_id: String,
     config_digest: String,

@@ -270,6 +270,10 @@ def subprocess_env(
 
     if os.name == "nt" and "RUSTUP_TOOLCHAIN" not in result:
         result["RUSTUP_TOOLCHAIN"] = DEFAULT_RUST_TOOLCHAIN
+    result.setdefault(
+        "RUSTUP_AUTO_INSTALL",
+        "1" if result.get("ARCHMELD_ALLOW_RUSTUP_AUTO_INSTALL") == "1" else "0",
+    )
 
     libclang = libclang_path(env=result)
     if libclang is not None and libclang.exists():

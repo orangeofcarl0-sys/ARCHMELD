@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.0",
+  "recorded_at": "2026-12-11",
+  "scope": "resource budget Phase A/C/D1 + D2 store core",
+  "decisions": {
+    "scope": "A+B+D+C",
+    "test_profile_debug": 0,
+    "test_consolidation": "no-go: 64/66 archmeld-core test names are cited by docs/baseline/tooling and must remain runnable",
+    "target_layout": "target-fast (fast/core/server/parser) and target-canonical (full/evidence)"
+  },
+  "measurements": {
+    "test_binary_before_bytes": 63303680,
+    "test_binary_after_bytes": 30868063,
+    "core_target_fast_mib": 2332,
+    "fast_lane_1": {
+      "command_id": "resource-budget-fast-lane-2026-12-11",
+      "exit_code": 0,
+      "duration_s": 1052.335,
+      "target_fast_gib": 7.44,
+      "duplicates_gib": 2.57
+    },
+    "target_fast_after_sweep_gib": 4.77,
+    "fast_lane_2": {
+      "command_id": "resource-budget-fast-lane-2-2026-12-11",
+      "exit_code": 0,
+      "duration_s": 429.748,
+      "target_fast_gib": 5.59,
+      "duplicates_gib": 0.74,
+      "budget_ok": true
+    },
+    "fast_lane_3": {
+      "command_id": "resource-budget-fast-lane-3-2026-12-11",
+      "exit_code": 0,
+      "duration_s": 124.75,
+      "target_fast_gib": 5.73,
+      "duplicates_gib": 0.86,
+      "budget_ok": true
+    },
+    "fast_lane_4": {
+      "command_id": "resource-budget-fast-lane-4-2026-12-11",
+      "exit_code": 1,
+      "duration_s": 410.172,
+      "note": "single codegraph-server lib test failed; immediate server lane rerun passed"
+    },
+    "fast_lane_5": {
+      "command_id": "resource-budget-fast-lane-5-2026-12-11",
+      "exit_code": 0,
+      "duration_s": 100.228,
+      "target_fast_gib": 6.53,
+      "duplicates_gib": 1.24,
+      "budget_ok": true
+    },
+    "temp": {
+      "pre_cleanup_gib": 24.2,
+      "after_mib": 176,
+      "dirs": 229
+    }
+  },
+  "fixes": [
+    "Cargo.toml [profile.test] debug=0",
+    "test_lane target-fast/target-canonical, --check-budget, --lib/--tests",
+    "cargo_test lane target and fast overrides",
+    "RUSTUP_AUTO_INSTALL=0 + pinned toolchain presence checks",
+    "sccache 2G cap",
+    "TempDir field order in 19 fixtures; loud tempdir; self-analysis cleanup",
+    "retention deletes entities/index_runs before snapshots; per-snapshot transaction",
+    "Store checkpoint/journal limits/storage_stats and checkpoint call sites",
+    "storage status|compact CLI with dry-run compact and contract reseal"
+  ],
+  "verification": [
+    "resource-budget-fast-lane-2026-12-11 exit 0",
+    "resource-budget-fast-lane-2-2026-12-11 exit 0; --check-budget ok",
+    "retention_deletes_entities_before_snapshot passed",
+    "storage_stats_exposes_pages_wal_and_checkpoint passed",
+    "missing pinned toolchain fails with rustup install guidance"
+  ],
+  "pending": [
+    "runtime/audit/index-run retention, CAS GC CLI/grace, migration 0022"
+  ]
+}

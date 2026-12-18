@@ -1,0 +1,97 @@
+{
+  "schema_version": "1.0",
+  "recorded_at": "2026-11-29",
+  "head_at_recording": "6f43ab0ce2ce3d9041a92a17b9dd1017364d003e",
+  "scope": "REMAINING_BLOCKERS 1.3 surface closure (slices S1-S5)",
+  "contract_version": "1.2",
+  "commits": [
+    "e9e0fd0c feat(cli): explicit CI exit contract, grouped help and exact init plan",
+    "dae9ed78 feat(contract): classify every surface, declare target content and unify contract 1.2",
+    "7537875f feat(auth): named principals, scoped reads, audit and separation of duties",
+    "6f43ab0c feat(grants): store, revoke and enforce execution grants",
+    "S5 closure commit follows this record"
+  ],
+  "commands": [
+    "surface-closure-api-tests-2026-11-29",
+    "surface-closure-core-tests-2026-11-29",
+    "surface-closure-effects-check-2026-11-29",
+    "surface-closure-coverage-check-2026-11-29",
+    "surface-closure-pack-check-2026-11-29",
+    "surface-closure-reseal-check-2026-11-29",
+    "surface-closure-fast-lane-2026-11-29"
+  ],
+  "results": {
+    "api_tests": {
+      "exit_code": 0,
+      "scope": "cli_exit, authority_http, grants_http, scenario_http, trace_import_cli, mcp_stdio, http_contract, interpretation_http, onboard"
+    },
+    "core_tests": {
+      "exit_code": 0,
+      "scope": "authority_separation, grants"
+    },
+    "effects_check": {
+      "exit_code": 0,
+      "summary": "33 CLI commands, 70 HTTP operations, 41 mapped design operations, 14 design-only, contract 1.2"
+    },
+    "coverage_check": {
+      "exit_code": 0,
+      "summary": "36 read operations, 70 router operations"
+    },
+    "pack_check": {
+      "exit_code": 1,
+      "summary": "13/14 groups; only the pre-existing AT067 passed-vs-not_run conflict remains"
+    },
+    "reseal_check": {
+      "exit_code": 0,
+      "summary": "0 sealed-pack mismatches"
+    },
+    "fast_lane": {
+      "exit_code": 0,
+      "duration_s": 182.092
+    }
+  },
+  "closed_items": [
+    "CI exit contract",
+    "approver != executor",
+    "help grouping and Writes markers",
+    "contract-vs-router coverage",
+    "token role split",
+    "read scope and audit",
+    "stored scenario/verification grants",
+    "two capabilities cross-links",
+    "index state-dir early check",
+    "effects manifest",
+    "per-tool returnsTargetContent",
+    "init exact write plan",
+    "operator-guide non-goals"
+  ],
+  "not_applicable": [
+    "profile read-only precedence: no profile mechanism exists; capabilities report tool_profile=null"
+  ],
+  "residuals": [
+    "token expiry/rotation and audit retention/export are not implemented",
+    "grant TTL policy and cancelling an already-running run on revoke are not implemented",
+    "clap 4.6 has no per-subcommand help_heading; grouping is order + after_help + doc prefixes",
+    "--allow-persisted-workspaces default-deny changes restart behaviour explicitly",
+    "separation is enforced only when at least two principals are configured"
+  ],
+  "artifacts": {
+    "adrs": [
+      "ADR-073-ci-exit-contract-and-surface-effects.md",
+      "ADR-074-named-principals-and-separation.md",
+      "ADR-075-stored-execution-grants.md"
+    ],
+    "contracts": [
+      "surface-effects.json",
+      "surface-coverage.json",
+      "mcp-tools.json",
+      "openapi.json",
+      "operation-coverage.json"
+    ],
+    "guards": [
+      "tooling/check_surface_effects.py",
+      "tooling/check_surface_coverage.py",
+      "tooling/reseal_pack.py --version/--date"
+    ]
+  }
+}

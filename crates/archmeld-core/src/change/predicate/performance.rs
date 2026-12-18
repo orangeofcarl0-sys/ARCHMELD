@@ -340,7 +340,8 @@ pub(crate) fn evaluate_performance_budget(
             vec![],
         );
     }
-    let measurements_artifact = match resolve_artifact(store, &measurements_reference, root) {
+    let measurements_artifact =
+        match resolve_artifact(store, &measurements_reference, root, true) {
         Ok(artifact) => artifact,
         Err(error) => return ("error".to_string(), json!({"reason": error}), vec![]),
     };
@@ -370,7 +371,7 @@ pub(crate) fn evaluate_performance_budget(
     let mut baseline_summary = Value::Null;
     let mut baseline_statistic = None;
     if let Some(baseline_reference) = &baseline_reference {
-        let baseline_artifact = match resolve_artifact(store, baseline_reference, root) {
+        let baseline_artifact = match resolve_artifact(store, baseline_reference, root, true) {
             Ok(artifact) => artifact,
             Err(error) => return ("error".to_string(), json!({"reason": error}), vec![]),
         };

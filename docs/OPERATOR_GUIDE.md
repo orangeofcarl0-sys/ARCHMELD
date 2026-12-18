@@ -1,10 +1,11 @@
 # ARCHMELD operator guide
 
 This guide is for the local operator of the current ARCHMELD work tree. AT067
-passed for the seven-language gate; R1 is still not named complete because
-Ubuntu GUI/VS Code host and macOS release runs remain open. AT068 clean-machine
-delivery and the real 0.21.2 upstream upgrade (AT077) passed. See
-`docs/REMAINING_BLOCKERS.md`.
+passed for the seven-language gate. R1 is defined by S15/AT068 as the Windows
+11 x64 and Ubuntu 24.04 x64 CLI/container path; macOS and the Ubuntu GUI/VS Code
+host are explicitly unsupported/not tested and are not R1 gates. AT068
+CLI/container delivery is partial only because VSIX install is blocked on a
+host without VS Code; AT077 passed. See `docs/REMAINING_BLOCKERS.md`.
 
 ## 1. Build and test (reference machine setup)
 
@@ -90,6 +91,26 @@ The excluded packs are not weakened: `--lane full` runs all of them, and
 `--include-external` adds them to the fast selection when their coverage is
 needed.
 
+Target directories are split by environment to keep Cargo hashes from
+polluting each other: `fast/core/server/parser` use `target-fast`;
+`full/evidence` use `target-canonical`; `--target-dir` still overrides. The
+`test` profile carries no debuginfo by default (`[profile.test] debug = 0`) so
+the 100+ test executables stay near half their former size. `dev` keeps full
+debuginfo; use `CARGO_PROFILE_TEST_DEBUG=2` for a one-off debug run.
+
+Routine lanes can enforce the footprint budget and refuse to grow silently:
+
+```sh
+python tooling/test_lane.py --lane fast --check-budget
+python tooling/clean_workspace.py --target-root target-fast --only-target --check
+python tooling/clean_workspace.py --target-root target-fast --only-target --apply
+```
+
+`clean_workspace.py` is dry-run by default, refuses while cargo/rustc run, and
+writes a manifest before deleting. The toolchain wrappers set
+`RUSTUP_AUTO_INSTALL=0`: a missing pinned toolchain fails with the exact
+`rustup toolchain install ...` command instead of downloading silently.
+
 The fast lane defaults to the verified RocksDB cache, lld (after the probes
 pass) and sccache (when installed). Every switch has an explicit fallback:
 `--rocksdb source`, `--linker bfd`, `--sccache off`. The evidence lane always
@@ -142,9 +163,10 @@ version/sha256 are recorded in `provenance.json`, and it is never resolved from
 
 ### Test debuginfo and temp root
 
-`[profile.test] debug = 1` keeps file/line backtraces while shrinking the 100+
-test executables; `dev` builds keep full debuginfo. For a failure that needs
-variables, rerun the single test with `CARGO_PROFILE_TEST_DEBUG=2`.
+`[profile.test] debug = 0` keeps the 100+ test executables near half their
+former size; `dev` builds keep full debuginfo. For a failure that needs
+file/line or variables, rerun the single test with
+`CARGO_PROFILE_TEST_DEBUG=2` (or `=1` for lines only).
 
 Long GCC/linker command lines use response files. Keep `ARCHMELD_TEMP` on the
 worktree drive (`_archmeld_temp` is the default when it exists); BFD `ld` on
@@ -177,6 +199,14 @@ step.
 `status --workspace` and `review-diff` are read-only. The review reports
 per-file line overlap, base/current digests, static relation impact, confidence
 and `verification.state=not_run`; it never executes a repository command.
+`review-diff` also returns `provenance` (base/candidate Git and content-tree
+identity), `timings`, and a `structural` block for snapshot-to-snapshot mode:
+`review-diff --candidate-snapshot <id>` compares two indexed snapshots, detects
+moves, stable relation changes and bounded convergent-path hypotheses. Use
+`--persist` to store the result in `review_reports` and pin cited snapshots;
+`--freeze --persist` additionally copies changed/added candidate bytes into the
+CAS and pins their objects. `review-diff --report <id>` reads a persisted
+report. See ADR-063, ADR-065, ADR-066 and ADR-067.
 `refresh` creates a new snapshot and reports the exact file/entity/relation
 delta against the previous snapshot; the old snapshot remains addressable.
 See ADR-054.
@@ -265,12 +295,50 @@ target and verifies the copy before writing `retention.json`. The target is a
 path on any mounted filesystem; no cloud API or credential is used, and the
 retention sidecar is not authenticated.
 
-Run one scenario against an existing snapshot (the cwd must resolve inside the
-authorized workspace; the grant is explicit):
+Scenario execution needs a stored grant; the caller no longer asserts
+`granted=true`. Issue the grant first (the workspace handle is derived from the
+canonical root, the same value `--allow-workspace` prints):
 
 ```sh
-archmeld scenario --state <path> --project project.local   --snapshot <snapshot_id> --workspace <path>   --grant-id grant.local.1 --reason "run the project test command" --   python -m pytest -q
+archmeld grant issue --state <path> --project project.local \
+  --kind scenario --workspace <path> \
+  --snapshot <snapshot_id> --reason "run the project test command" \
+  --grant-id grant.local.1
+archmeld scenario --state <path> --project project.local \
+  --snapshot <snapshot_id> --workspace <path> \
+  --grant-id grant.local.1 -- python -m pytest -q
 ```
+
+The cwd must resolve inside the authorized workspace. Grants have a default
+lifetime: scenario grants default to **1 hour** with a normal maximum of
+**7 days**, verification grants default to **24 hours** with a normal maximum
+of **30 days**. `--expires-in 30m|1h|7d` or `--expires-at <unix seconds>`
+sets an explicit finite expiry (they are mutually exclusive); omitting both
+applies the kind default. Exceeding the maximum, or requesting `--no-expiry`
+(including a scenario grant), requires an admin override: the HTTP
+`admin`/`--token` principal, or `--admin-override` on the CLI. Admin exceptions
+are recorded in `expires_source` (`admin_override` or `admin_no_expiry`) and
+`policy_exception`; `grant list` also reports `expired`/`state`. `--renew-of
+<grant_id>` creates a new grant id with the same scope and records
+`renewed_from`; the old grant is never mutated. Legacy rows with a NULL expiry
+retain their original no-expiry semantics. Expiry is checked when a run starts
+and does not cancel a run that already started.
+
+`archmeld grant list` shows expiry/revocation and `archmeld grant revoke`
+invalidates a grant immediately; an expired, revoked, wrong-kind, wrong-handle
+or wrong-snapshot grant is refused. Revocation also cancels active scenario and
+verification runs bound to the grant: it returns `affected_runs[]` and
+`cancelled_count`, persists a cancellation request in the ledger (so CLI and
+HTTP runners in other processes see it), sends a graceful termination first,
+and applies the forced process-tree kill after a 2 second grace period. A
+second revoke is idempotent (`changed=false`, empty `affected_runs`). A
+cancelled verification check is recorded as `cancelled` and never passes or
+accepts the ChangeSet. `POST /v1/scenarios/{run_id}/cancel` also persists the
+cancellation request. HTTP `POST /v1/scenarios` additionally requires the server
+flag `--allow-scenario-execution` (off by default); `verify` requires a
+`kind=verification` grant. `POST /v1/grants` issues via the `approve`
+capability (admin-only policy exceptions need `admin`), `GET /v1/grants` lists
+via `read`.
 
 stdout/stderr artifacts, exit code, timeout and process-tree audit are stored in
 the ledger; a cancelled or timed-out run is never reported as complete.
@@ -281,7 +349,7 @@ and optionally inside a pinned container:
 ```sh
 archmeld scenario --state <path> --project project.local \
   --snapshot <snapshot_id> --workspace <path> \
-  --grant-id grant.local.1 --reason "run the project test command" \
+  --grant-id grant.local.1 \
   --sandbox-mode container --sandbox-include src --sandbox-include tests \
   --sandbox-image debian@sha256:<digest> --sandbox-network none \
   --sandbox-cwd . -- python -m pytest -q
@@ -459,6 +527,174 @@ python tooling/public_snapshot.py export --out <dir> --ref HEAD
 python tooling/public_snapshot.py verify-export <dir>
 ```
 
+### Storage report and compact
+
+`archmeld storage status --state <state>` reports SQLite page/WAL sizes, the
+64 MiB WAL limit, freelist ratio, CAS/index-run/export bytes, row counts,
+access-audit/runtime ages, per-component bytes (`state_db`, `objects`,
+`index_graph`, `codegraph`, `staging`, `verify_sandboxes`, `scenario_sandboxes`,
+`backups`, and the transient work/export dirs), the maintenance lock (if held)
+and the ten most recent maintenance runs. `archmeld storage compact --state <state>` is a
+dry-run by default; it checkpoints the WAL and only `VACUUM`s when the
+freelist exceeds 20% or the ledger still has the legacy `auto_vacuum=0`
+header. `--apply` performs the VACUUM and requires exclusive access to the
+ledger:
+
+```sh
+export RUSTUP_TOOLCHAIN=1.94.1-x86_64-pc-windows-gnu
+cargo build -p archmeld-api --bin archmeld --target-dir target-canonical
+target-canonical/debug/archmeld storage status --state <state>
+target-canonical/debug/archmeld storage compact --state <state>          # dry-run
+target-canonical/debug/archmeld storage compact --state <state> --apply  # explicit VACUUM
+```
+
+`storage gc` is a global mark-and-sweep over `objects/sha256`; it keeps
+referenced objects, object pins and anything younger than the grace window
+(24 hours by default). `--apply` takes a `BEGIN IMMEDIATE` write lock, deletes
+the artifact rows first, commits, then removes bytes; a concurrent writer makes
+it fail with `ledger_busy` instead of racing:
+
+```sh
+archmeld storage gc --state <state>                          # dry-run, 24h grace
+archmeld storage gc --state <state> --older-than-hours 0     # inspect all orphans
+archmeld storage gc --state <state> --apply                  # delete eligible objects
+```
+
+`storage status` also reports `blob_accounting` separately from raw
+`component_bytes`: artifact rows/bytes, CAS files/bytes, referenced objects,
+unreferenced and untracked/orphan files, missing referenced objects, and shared
+blob savings (source blobs and evidence artifacts reused by content address).
+It includes `disk_free_bytes`/`disk_total_bytes` for the state volume and a
+`warnings[]` list with thresholds for freelist above 20%, WAL above 256 MiB,
+state root above 2 GiB, unreferenced CAS above 64 MiB and disk free space below
+1 GiB (critical below 128 MiB); `status` is `ok`, `warning` or `critical`.
+`archmeld storage retention --state <state> --project <p>` shows the effective
+snapshot policy; `--keep-snapshots N --auto-prune true|false --apply` persists
+an override. Without a `retention_config` row the effective default is
+reference-guarded keep 10 with automatic capture-time pruning; a no-op pass
+does not create an audit row.
+
+`archmeld storage policy --state <state> [--project <p>]` reports lifecycle
+TTLs and budgets; `--set key=value ... --apply` persists overrides (global or
+per project): `working_copy_ttl_days`, `audit_export_ttl_days`,
+`helper_cache_max_bytes`, `chunk_cache_max_bytes`, `max_state_bytes`,
+`max_working_copy_bytes`. `archmeld storage maintain --state <state>
+[--project <p>] [--older-than-hours 24] [--apply]` expires registered working
+copies (ChangeSet staging, failed verification/scenario sandboxes, report/index
+temporary trees), aged audit exports and over-budget helper caches, then runs
+GC and page reclaim. Both commands default to dry-run unless `--apply`, take
+the maintenance lock and record `storage_runs`. `storage prune` combines opt-in
+age/sequence policies with snapshot retention. Every policy is explicit and
+the command is always a dry-run unless `--apply` is passed. Audit rows are
+exported to `<state>/exports/audit/*.ndjson` plus a `.sha256` sidecar before
+deletion; the watermark makes an old cursor report `resync_required` rather
+than silently skipping pruned history. Runtime retention removes the run's
+child tables, runtime evidence, provenance-only observed relations and
+artifact refs, but keeps a run cited by a pin, claim, architecture, review,
+job or investigation. Index-run retention keeps the newest row per snapshot.
+`--snapshots-keep N` applies reference-guarded snapshot retention: derived
+`syntax` evidence from codegraph imports no longer pins an old snapshot, and
+deleting a snapshot also removes its evidence `artifact_refs` so the export
+blob becomes collectable by `storage gc`. `--clear-index-cache` deletes the
+rebuildable helper parse caches (`index-graph` and `codegraph`, including
+leftover `last-phase` markers); the next index does a full parse. Run
+`storage gc --apply` after pruning to reclaim those CAS bytes:
+
+```sh
+archmeld storage prune --state <state> --project <project> --snapshots-keep 10 --apply
+archmeld storage prune --state <state> --project <project> --clear-index-cache --apply
+archmeld storage gc --state <state> --older-than-hours 0 --apply
+archmeld storage prune --state <state> --project <project> --audit-days 90
+archmeld storage prune --state <state> --project <project> \
+  --runtime-days 30 --index-runs-days 30 --jobs-days 30 \
+  --idempotency-days 30 --events-before-sequence 1000
+archmeld storage prune --state <state> --project <project> \
+  --runtime-days 30 --apply
+```
+
+A failed multi-batch index import now aborts its generation: staging rows,
+incomplete `run_batches`, and the staged generation are cleaned and marked
+failed, so it neither doubles the live database nor pins the snapshot as
+`active_import`. A successfully published multi-batch generation no longer
+counts as an active import through its earlier non-final batch rows. On
+`archmeld index`/`refresh`, an unchanged workspace with matching index options
+returns `state=reused` without running the helper or writing a new snapshot;
+pass an explicit `--run-id` to force a fresh run. The bridge import reclaims
+the free pages left by staging deletion automatically (`PRAGMA
+incremental_vacuum`), so a fresh index no longer leaves a half-empty database
+file.
+
+All `--apply` maintenance commands check that `<state>/state.sqlite3` exists,
+take `<state>/.maintenance.lock` (PID/timestamp, removed on exit) and record a
+row in `storage_runs`. Do not run them while a server or MCP process holds the
+same ledger; stop it first. A lock left by a killed process can be inspected in
+`storage status` and removed manually after confirming no maintenance process
+is alive.
+
+`archmeld index` writes its intermediate `archmeld-export-v1` NDJSON under
+`<state>/index-runs/` and removes it after the import (including failure
+paths) because it can contain source fragments. Pass `--keep-export` to retain
+it for diagnosis; the result then reports `"export_retained": true`.
+
+The immutable export proof referenced by `evidence.artifact_digest` is a
+gzip-compressed version-2 manifest (`artifact_kind=export_proof`) whose chunks
+are content-defined at NDJSON line boundaries (`artifact_kind=export_chunk`,
+`media_type=application/gzip`, `encoding=binary`). Resolve it with
+`Store::resolve_export_proof` (tests/report/verify use the same helper) to
+obtain the exact original bytes including a missing final newline. Unchanged
+line ranges reuse chunk digests across runs and snapshots; each chunk is
+gzip-compressed with zero mtime. Legacy single-blob compressed exports remain
+readable. `export_digest` in the index result and the helper's summary still
+describe the uncompressed NDJSON.
+
+`archmeld numeric-check` is read-only: workspace predicate artifacts are hashed
+for the result instead of being inserted into the CAS; only verification runs
+persist predicate artifact bytes.
+
+New runtime imports write one gzip-compressed version-2 manifest
+(`runtime_trace_manifest`, `runtime_runs.artifact_format=manifest-v2`) and
+content-addressed `runtime_chunk` blobs for spans, links and metric samples;
+identical chunks deduplicate across runs. New imports no longer write the
+legacy `runtime_span_chunks`/`runtime_metric_chunks`/`runtime_link_chunks`
+SQL tables, which stay readable for legacy-v1 runs together with row-based
+`runtime_spans`/`runtime_links`/`runtime_metric_samples`. Manifest summaries
+carry counts, capture metadata, clock domains and causal diagnostics;
+`timeline` reads chunks through the shared bounded chunk cache and skips
+chunks whose recorded time bounds lie outside the requested window.
+`runtime_summary.artifact_size` reports the original uncompressed normalized
+JSON size and `artifact_stored_size` the manifest plus chunk stored bytes;
+report bundles name the artifact `.json.gz`. Native captures remain separate
+`runtime_native` authority artifacts referenced from the run.
+
+New snapshots use `header-v2`: the compressed snapshot manifest in CAS is the
+single authority for the complete file list, `snapshots.payload_json` holds
+only a small header without files, and the `files` table is a rebuildable SQL
+projection (`Store::rebuild_snapshot_file_index`). Published snapshot graphs
+are content-addressed CAS segments (schema 27/29) with manifest v2: entity and
+relation chunks are normalised, bucketed by source path/call-site path, sorted
+and stored as gzip JSON; per-bucket sidecars and compact bloom filters in the
+manifest enable point lookups without reading the whole graph; `summaries`
+provide language/kind/resolution counts. Relations keep per-snapshot evidence
+ids; per-run provenance, evidence and diagnostics are in the snapshot overlay.
+A digest-keyed byte-bounded LRU chunk cache is shared across snapshots. `snapshot_graphs` holds the
+manifest digest and counts; the snapshot owner's `artifact_refs` roots the
+manifest, chunks, overlay and evidence artifacts for GC. Later imports
+(human-attested relations) and runtime traces write only delta rows into the
+ordinary tables, which the loader merges with the base segment. Row payloads
+written to those tables (and to legacy snapshots) keep only fields not already
+present in columns and rebuild the full contract object on read; legacy full
+payloads are detected and still readable. Graph rows are no longer copied per
+snapshot, and migration 26 drops the redundant kind/role secondary indexes.
+Migration 28 replaces graph child-table FK clauses with equivalent triggers
+for legacy snapshots; segment snapshots are validated before delta writes and
+their references are removed with the snapshot. Migration 29 adds the
+`working_copies` and `storage_policy` tables plus artifact/payload format
+columns; `storage status` reports `artifact_kinds`, `working_copies`,
+`unclassified_paths/bytes` and `graph_chunk_cache`. New `import_batch` publish
+or abort paths checkpoint and reclaim their own staging free pages. `create_backup`
+copies only CAS objects reachable from the project reference closure; GC
+expands version-2 manifests by `artifact_kind`.
+
 ## 2. Run the local services
 
 The server binds loopback only. Every request must use a loopback `Host` and must
@@ -472,6 +708,43 @@ target/release/archmeld-serve.exe --state <state-root> \
 The single stdout control line contains the endpoint and generated token. Do not
 put the token in a URL, share it, or paste it into logs. For local tests only,
 `--no-auth` is allowed; it still enforces Host/Origin.
+
+Named principals replace the single token when more than one actor must be
+distinguishable:
+
+```sh
+archmeld-serve --state <state> --allow-workspace <workspace> \
+  --principal read:reader:<secret>@project.one \
+  --principal propose:writer:<secret> \
+  --principal approve:approver:<secret> \
+  --principal execute:runner:<secret> \
+  --principal admin:ops:<secret>
+```
+
+Roles are `read`, `propose`, `approve`, `execute` and `admin`; `--token` is
+still a single admin principal named `operator`. A secret may belong to only one
+principal, and principal names must be unique. `principal_id` is derived from
+`role:name`, not from the secret, so rotating a secret (restarting with a new
+value) keeps grants, approvals and audit attributed to the same identity.
+When no auth flags are given, `archmeld-serve` reads `ARCHMELD_TOKEN` and
+newline-separated `ARCHMELD_PRINCIPALS` (for example
+`read:reader:<secret>`) from the environment; explicit
+`--token`/`--principal`/`--no-auth` take precedence. Secrets are compared by
+digest and never written to logs or audit rows. There is no persistent
+credential table; per-credential expiry/revocation remains out of scope, and
+rotation is a restart with the new environment value. The optional
+`@project.one,ws.ws1234` suffix binds the credential to project ids and/or
+workspace handles; a scoped credential is denied a route with no matching
+`project_id`/`workspace_handle` and denied global routes. With two or more
+principals, apply rejects an approval recorded by the same principal; a
+single-principal deployment reports `single_principal_override` in
+`/v1/capabilities`. A single harness principal is the default all-AI
+deployment; multiple role principals remain available when
+propose/approve/execute separation is wanted. Every authenticated call is
+appended to `access_audit`; `GET /v1/audit/access?after_sequence=N` (admin
+only) reads it. Apply, recover, verify and accept require the handle to be in
+the current `--allow-workspace` set; pass `--allow-persisted-workspaces` to
+allow a handle registered in an earlier server lifetime.
 
 On Unix, serve the same API over a domain socket with mode 0600; an existing
 path is refused and the bearer token is still required:
@@ -497,20 +770,22 @@ target/release/archmeld-mcp.exe --state <state-root> \
   --project <project_id> --audit <temp-root>/mcp-audit.jsonl
 ```
 
-The MCP surface advertises only handlers this build can execute:
+`archmeld-mcp` is a local stdio, tokenless, read-only surface; its boundary is
+the state directory and it exposes no approval or execution tools. The MCP
+surface advertises only handlers this build can execute:
 `archmeld_status`, `archmeld_brief`, `archmeld_review`, `archmeld_query`,
-`archmeld_context`, `archmeld_source`, `archmeld_inspect` and
+`archmeld_context`, `archmeld_source`, `archmeld_inspect`, `archmeld_check` and
 `archmeld_capabilities`. Run/write/apply tools are not exposed and return
 `permission_denied`; the contract's broader grant-only declarations are reported
 by `archmeld_capabilities`. Content returned from a repository is `untrusted`
 data and is never executed.
 
-`archmeld_brief` returns the JSON result plus a one-screen markdown card. If
-the workspace has an AOCI-CODE map (`aoci.txt`/`aoci.code.txt`), the brief also
-includes a read-only `cognition` block with entry counts and the entries
-matched by the change. ARCHMELD never writes that map and never treats its
-entries as parsed relations; a missing or malformed map is a warning, not an
-error.
+`archmeld_brief` returns the JSON result plus a one-screen markdown card. A
+change brief separates changed `findings` from unchanged `context` and per-file
+`gaps`; `max_findings`, `max_context`, `max_gaps` and `max_relation_items`
+bound the output and `budget.omitted_*` reports truncation. AOCI entries are
+read-only context and are never parsed relations; a missing or malformed map is
+a warning, not an error.
 
 `archmeld brief --write` writes the same card to
 `<workspace>/.archmeld/SESSION.md` (or `--out <path>`), with a header carrying
@@ -530,9 +805,33 @@ archmeld brief --state <state> --project <id> --workspace <repo> --recipe map
 ```
 
 `map check`/`status`/`maintain` exit 1 when the map state is `invalid`;
-`absent`/`stale` exit 0. `archmeld status` adds a `map` summary and
-`archmeld_inspect(kind=map_entry, id=<path>)` reads one Entry. `map apply`
-(E3) is not implemented; nothing here writes the map.
+`absent`/`stale` exit 0 unless `--exit-code` is given. `archmeld status` adds a
+`map` summary and `archmeld_inspect(kind=map_entry, id=<path>)` reads one Entry.
+`map apply` (E3) is not implemented; nothing here writes the map.
+
+### Exit codes and write effects
+
+`archmeld --help` prints the command groups and the exit contract. Three
+commands have an explicit CI mode; without the flag their historical behaviour
+is unchanged (success 0, an invalid map 1):
+
+| Command | Flag | 0 | 1 | 2 |
+|---|---|---|---|---|
+| `review-diff` | `--exit-code` | clean / unchanged | changed | check could not run |
+| `status` | `--fail-on-stale` | every selected project clean or `unknown` freshness | some project `changed` | check could not run |
+| `map check`, `map status` | `--exit-code` | `ok` | `absent`, `needs_snapshot`, `stale`, `invalid` | check could not run |
+
+In a check mode, 2 means the check could not run (missing state, unreadable
+workspace, ledger error); clap usage errors also exit 2. `review-diff --report`
+is a read of a persisted report, so it exits 0.
+
+Command doc lines start with `Read-only:`, `Writes ledger:`,
+`Writes workspace:`, `Handles secrets:` or `Launches a process:` so the effect
+is visible before the arguments. `init --dry-run` lists the exact write targets
+in `writes[]` (rule files with pre-image digests, the state root, the ledger and
+index export, and each MCP client command); the real run re-checks those
+pre-images and aborts with `plan_stale` instead of overwriting a concurrent
+`AGENTS.md`/`CLAUDE.md` edit.
 
 ## 3. Data locations and safety
 
@@ -547,12 +846,27 @@ archmeld brief --state <state> --project <id> --workspace <repo> --recipe map
 - Reports: core/API exports; the HTTP route places them under
   `<state>/exports/`.
 - Backups: `VACUUM INTO` copy plus CAS objects and a checksum manifest.
-- Retention: opt-in `keep_snapshots`; referenced snapshots and pins are never
-  deleted. Use dry-run first.
+- Retention: automatic default keep 10 (`storage retention` shows or overrides
+  it; `--apply` is required to persist). Referenced snapshots and pins are never
+  deleted. Use dry-run before manual prune.
 - Uninstalling the CLI/VSIX removes binaries/extension files only. It does not
   delete project data or the state root.
 - The workspace is `externally_writable`; another shell-capable agent can change
   it. Stale ChangeSets are rejected by read_set/preflight hashes.
+- Access audit: `<state>/state.sqlite3` table `access_audit` (principal, method,
+  path, project, status, duration). It is append-only from the server; the only
+  read route is `GET /v1/audit/access` with an admin principal.
+
+### Non-goals
+
+- The boundary is the state root, the workspace handle and the bearer token.
+  The workspace is not a sandbox: another local process can edit it, and a
+  scenario or contract-check child is not confined at the OS level. The project
+  record states this as `workspace_security.not_a_sandbox=true`.
+- Not multi-tenant, not a remote service, no cloud credentials or subscription.
+- MCP is read-only by design. Approval, apply, recovery and verification stay on
+  the local HTTP API; `--no-auth` disables the token check entirely and is for
+  local tests only, not a read-only mode.
 
 ## 4. Change and verification flow
 

@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+LANE_TARGET_DIRS = {"fast": "target-fast", "canonical": "target-canonical"}
 sys.path.insert(0, str(ROOT / "tooling"))
 import build_helper  # noqa: E402
 
@@ -61,8 +62,20 @@ def main() -> int:
     argv = list(args.argv)
     if argv and argv[0] == "--":
         argv = argv[1:]
-    env = build_helper.cargo_env(args.profile, mode=args.lane)
-    jobs = args.jobs if args.jobs is not None else (4 if args.lane == "fast" else 2)
+    if not args.target_dir:
+        args.target_dir = str(ROOT / LANE_TARGET_DIRS[args.lane])
+    if args.lane == "fast":
+        import test_lane  # noqa: PLC0415
+
+        fast_args = argparse.Namespace(rocksdb="auto", linker="auto", sccache="auto")
+        base_env = build_helper.cargo_env(args.profile, mode="fast")
+        overrides, _ = test_lane.fast_overrides(fast_args, base_env)
+        env = build_helper.cargo_env(
+            args.profile, mode="fast", overrides=overrides
+        )
+    else:
+        env = build_helper.cargo_env(args.profile, mode=args.lane)
+    jobs = args.jobs if args.jobs is not None else 2
 
     command = ["cargo", "test"]
     if args.profile == "release" and "--release" not in argv:
@@ -81,6 +94,7 @@ def main() -> int:
         "lane": args.lane,
         "profile": args.profile,
         "target_dir": args.target_dir,
+        "target_dir_resolved": str(Path(args.target_dir).resolve()),
         "rust_toolchain": env.get("RUSTUP_TOOLCHAIN"),
         "archmeld_rust_toolchain": env.get("ARCHMELD_RUST_TOOLCHAIN"),
         "mingw_bin": env.get("ARCHMELD_MINGW_BIN") or env.get("ARCHMELD_STRAWBERRY_BIN"),

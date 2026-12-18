@@ -38,11 +38,32 @@ def _effective_toolchain(env: dict[str, str]) -> str:
     """
     explicit = env.get("ARCHMELD_RUST_TOOLCHAIN")
     if explicit:
+        if os.name == "nt" and "x86_64-pc-windows-gnu" not in explicit:
+            raise RuntimeError(
+                "ARCHMELD_RUST_TOOLCHAIN must be the full GNU triple "
+                f"({DEFAULT_RUST_TOOLCHAIN}); got {explicit!r}"
+            )
         return explicit
     inherited = env.get("RUSTUP_TOOLCHAIN", "")
     if "x86_64-pc-windows-gnu" in inherited:
         return inherited
     return DEFAULT_RUST_TOOLCHAIN
+
+
+def _rustup_home() -> Path:
+    return Path(os.environ.get("RUSTUP_HOME") or Path.home() / ".rustup")
+
+
+def require_pinned_toolchain(toolchain: str) -> None:
+    """Fail closed instead of letting rustup download a missing toolchain."""
+    if os.name != "nt":
+        return
+    cargo = _rustup_home() / "toolchains" / toolchain / "bin" / "cargo.exe"
+    if not cargo.is_file():
+        raise RuntimeError(
+            f"pinned Rust toolchain {toolchain} is not installed; run "
+            f"`rustup toolchain install {toolchain}` (auto-install is disabled)"
+        )
 
 
 def _prepend_path(env: dict[str, str], directory: str | Path) -> None:
@@ -100,9 +121,14 @@ def cargo_env(
             base["ARCHMELD_MINGW_BIN"] = str(discovered.parent)
     result = portable_env.subprocess_env(env=base)
 
-    toolchain = _effective_toolchain(base)
-    result["RUSTUP_TOOLCHAIN"] = toolchain
-    result["ARCHMELD_RUST_TOOLCHAIN"] = toolchain
+    allow_auto_install = base.get("ARCHMELD_ALLOW_RUSTUP_AUTO_INSTALL") == "1"
+    result["RUSTUP_AUTO_INSTALL"] = "1" if allow_auto_install else "0"
+    if os.name == "nt":
+        toolchain = _effective_toolchain(base)
+        if not allow_auto_install:
+            require_pinned_toolchain(toolchain)
+        result["RUSTUP_TOOLCHAIN"] = toolchain
+        result["ARCHMELD_RUST_TOOLCHAIN"] = toolchain
 
     mingw = result.get("ARCHMELD_MINGW_BIN") or result.get("ARCHMELD_STRAWBERRY_BIN")
     if mingw and os.name == "nt":

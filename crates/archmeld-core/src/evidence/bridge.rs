@@ -81,7 +81,11 @@ pub fn import_codegraph_export(
     export_text: &str,
 ) -> Result<BridgeReport> {
     let parsed = parse_export(export_text)?;
-    let export_digest = store.put_blob(export_text.as_bytes(), "application/x-ndjson")?;
+    // Keep the immutable export proof as content-defined line-boundary chunks
+    // plus a manifest. Unchanged regions are shared across runs/snapshots;
+    // the evidence artifact points at the manifest, which resolves back to
+    // the exact original NDJSON bytes.
+    let export_digest = store.put_export_proof(export_text.as_bytes())?;
     let evidence_id = format!("evidence.codegraph.export.{}", config.run_id);
 
     let by_path: HashMap<&str, &FileEntry> =
@@ -332,7 +336,11 @@ pub fn import_codegraph_export(
         }
         let mut conditions = vec![
             format!("codegraph-edge:{}", edge.edge_type),
-            "syntax-only; not a resolved call".to_string(),
+            if matches!(kind, "static_call_candidate" | "references") {
+                "syntax-only; not a resolved call".to_string()
+            } else {
+                format!("syntax-only; {kind} is declared structural evidence")
+            },
             format!("codegraph-producer-resolution:{producer_resolution}"),
         ];
         if let Some(is_direct) = edge.is_direct {
@@ -466,33 +474,54 @@ pub fn import_codegraph_export(
         relations.chunks(max_relations).collect()
     };
     let batches = entity_chunks.len().max(relation_chunks.len());
-    for index in 0..batches {
-        let entity_slice = entity_chunks.get(index).copied().unwrap_or(&[]);
-        let relation_slice = relation_chunks.get(index).copied().unwrap_or(&[]);
-        let is_final = index + 1 == batches;
-        let mut evidence_slice: &[Value] = &[];
-        if index == 0 {
-            evidence_slice = std::slice::from_ref(&evidence);
+    let import_result: Result<()> = (|| {
+        for index in 0..batches {
+            let entity_slice = entity_chunks.get(index).copied().unwrap_or(&[]);
+            let relation_slice = relation_chunks.get(index).copied().unwrap_or(&[]);
+            let is_final = index + 1 == batches;
+            let mut evidence_slice: &[Value] = &[];
+            if index == 0 {
+                evidence_slice = std::slice::from_ref(&evidence);
+            }
+            let diagnostics_slice: &[Value] = if is_final { &diagnostics } else { &[] };
+            let batch = json!({
+                "schema_version": "1.0",
+                "project_id": config.project_id,
+                "snapshot_id": config.snapshot_id,
+                "config_digest": config.config_digest,
+                "run_id": config.run_id,
+                "adapter_id": ADAPTER_ID,
+                "adapter_version": adapter_version,
+                "sequence": index.to_string(),
+                "final": is_final,
+                "coverage": coverage.to_json(),
+                "entities": entity_slice,
+                "evidence": evidence_slice,
+                "relations": relation_slice,
+                "diagnostics": diagnostics_slice,
+            });
+            store.import_batch(&batch)?;
         }
-        let diagnostics_slice: &[Value] = if is_final { &diagnostics } else { &[] };
-        let batch = json!({
-            "schema_version": "1.0",
-            "project_id": config.project_id,
-            "snapshot_id": config.snapshot_id,
-            "config_digest": config.config_digest,
-            "run_id": config.run_id,
-            "adapter_id": ADAPTER_ID,
-            "adapter_version": adapter_version,
-            "sequence": index.to_string(),
-            "final": is_final,
-            "coverage": coverage.to_json(),
-            "entities": entity_slice,
-            "evidence": evidence_slice,
-            "relations": relation_slice,
-            "diagnostics": diagnostics_slice,
-        });
-        store.import_batch(&batch)?;
+        Ok(())
+    })();
+    if let Err(error) = import_result {
+        // Earlier non-final batches committed staging rows and run_batches
+        // before the final publish failed. Abort them so a failed index does
+        // not double the live database or pin the snapshot via active_import.
+        let _ = store.abort_generation(
+            config.project_id,
+            config.snapshot_id,
+            ADAPTER_ID,
+            config.run_id,
+        );
+        let _ = store.reclaim_free_pages();
+        return Err(error);
     }
+    let _ = store.checkpoint(true);
+    // Staging rows were copied into the published tables and deleted in the
+    // same transaction; release those free pages now instead of waiting for
+    // an operator-run VACUUM.
+    let _ = store.reclaim_free_pages();
 
     Ok(BridgeReport {
         batches: batches as u64,
@@ -771,6 +800,14 @@ fn map_edge_kind(edge_type: &str) -> Option<&'static str> {
         "Defines" => Some("declares"),
         "Extends" | "Implements" => Some("implements"),
         "References" => Some("references"),
+        "Reads" | "Read" => Some("reads"),
+        "Writes" | "Write" => Some("writes"),
+        "Owns" | "OwnsState" => Some("owns"),
+        "Publishes" => Some("publishes"),
+        "Consumes" => Some("consumes"),
+        "Awaits" => Some("awaits"),
+        "Schedules" => Some("schedules"),
+        "GuardedBy" => Some("guarded_by"),
         // RuntimeCalls is a heuristic static correlation in upstream; claiming
         // observed_call would fabricate runtime evidence.
         _ => None,

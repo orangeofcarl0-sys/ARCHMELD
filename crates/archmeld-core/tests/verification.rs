@@ -17,11 +17,14 @@ fn python() -> String {
 use archmeld_core::changeset::get_changeset;
 use archmeld_core::hash;
 use archmeld_core::plan::{approve_plan, propose_contract, propose_plan};
-use archmeld_core::verification::{accept_changeset, list_verifications, verify_changeset};
+use archmeld_core::verification::{
+    accept_changeset, list_verifications, verify_changeset, verify_changeset_with_cancel,
+};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 static EVIDENCE_LOCK: Mutex<()> = Mutex::new(());
 
@@ -1643,4 +1646,71 @@ fn container_sandbox_isolates_filesystem_and_network() {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, serde_json::to_string_pretty(&evidence).unwrap() + "\n").unwrap();
     }
+}
+
+#[test]
+fn cancellation_marks_check_cancelled_and_never_passes() {
+    if support::require_tool("ARCHMELD_PYTHON", "python.exe").is_none() {
+        return;
+    }
+    let python = python();
+    let mut fixture = common::setup("b022-cancel");
+    let contract = contract_with_checks(
+        &mut fixture,
+        2,
+        vec![check_command(
+            vec![
+                python.as_str(),
+                "-c",
+                "import time; time.sleep(30)",
+            ],
+            60_000,
+            json!({"kind": "exit_code", "expected_codes": [0]}),
+        )],
+    );
+    plan_with_contract(
+        &mut fixture,
+        "plan.b022.cancel",
+        &contract,
+        &["src/a.py"],
+        &["check.command"],
+    );
+    let applied = apply_change(
+        &mut fixture,
+        "plan.b022.cancel",
+        "changeset.b022.cancel",
+        "src/a.py",
+        "VALUE = 40\n",
+    );
+    let cancel = Arc::new(AtomicBool::new(false));
+    let flag = cancel.clone();
+    let trigger = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(800));
+        flag.store(true, Ordering::SeqCst);
+    });
+    let verification = verify_changeset_with_cancel(
+        &mut fixture.store,
+        &json!({
+            "project_id": fixture.project,
+            "changeset_id": "changeset.b022.cancel",
+            "expected_revision": applied["revision"].as_i64().unwrap(),
+            "workspace_handle": fixture.handle,
+            "execution_grant": {"grant_id": "grant.b022", "reason": "acceptance verification"},
+            "environment": {"profile": "b022"},
+            "snapshot_id": null,
+            "idempotency_key": "verify-cancel",
+        }),
+        Some(&cancel),
+    )
+    .unwrap();
+    trigger.join().unwrap();
+    assert_eq!(verification["verdict"]["acceptance"], false);
+    let check = &verification["checks"].as_array().unwrap()[0];
+    assert_eq!(check["state"], "cancelled", "{verification}");
+    assert_eq!(check["timed_out"], false);
+    let audit = &check["detail"]["process_audit"];
+    assert_eq!(audit["state"], "complete");
+    assert_eq!(audit["survivors"].as_array().unwrap().len(), 0);
+    let failed = get_changeset(&fixture.store, &fixture.project, "changeset.b022.cancel").unwrap();
+    assert_eq!(failed["state"], "failed");
 }

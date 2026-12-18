@@ -1,0 +1,114 @@
+{
+  "schema_version": "1.0",
+  "recorded_at": "2026-12-19",
+  "scope": "close remaining resource-governance items: automatic retention, storage diagnostics/warnings/blob accounting, payload/index compression, content-addressed snapshot graph segments",
+  "definitions": {
+    "schema_version": 28,
+    "migrations": [
+      "0026_compact_graph_indexes.sql: drop entities_by_kind, entities_by_role, relations_by_kind",
+      "0027_snapshot_graphs.sql: snapshot graph manifest/counts",
+      "0028_graph_overlay_fks.sql: drop graph child-table FK clauses and add legacy-snapshot guard triggers"
+    ],
+    "storage_retention_default": {
+      "keep_snapshots": 10,
+      "auto_prune": true,
+      "policy_source": "default"
+    },
+    "graph_segments": "entities/relations normalized and bucketed by source/call-site path; gzip JSON chunks in CAS; per-snapshot overlay for provenance/evidence/diagnostics; later imports/runtime traces are relational delta rows merged by the loader"
+  },
+  "controlled_measurement": {
+    "fixture": {
+      "source_files": 120,
+      "source_bytes": 90080,
+      "entities": 9600,
+      "relations": 9599
+    },
+    "after_first_snapshot": {
+      "db_bytes": 937984,
+      "wal_bytes": 12392,
+      "cas_bytes": 413022,
+      "freelist_count": 0,
+      "snapshot_graphs": 1,
+      "entity_table_rows": 0,
+      "relation_table_rows": 0,
+      "evidence_table_rows": 0
+    },
+    "after_second_snapshot": {
+      "db_bytes": 1077248,
+      "wal_bytes": 12392,
+      "cas_bytes": 478802,
+      "cas_delta_bytes": 65780,
+      "freelist_count": 0,
+      "snapshot_graphs": 2,
+      "entity_table_rows": 0,
+      "relation_table_rows": 0,
+      "evidence_table_rows": 0
+    },
+    "previous_p0_reference": {
+      "first_db_bytes": 47362048,
+      "two_snapshot_db_bytes": 94117888,
+      "first_cas_bytes": 3226955,
+      "two_snapshot_cas_bytes": 6348273,
+      "note": "P0 synthetic fixture had 193,630 B source and bridge export artifacts; same graph shape"
+    },
+    "row_representation_probe": {
+      "baseline_vacuum_bytes": 38498304,
+      "compact_payload_plus_dropped_indexes_bytes": 26836992,
+      "reduction_factor": 1.43
+    },
+    "command": {
+      "cwd": "<path>",
+      "argv": [
+        "python",
+        "tooling/cargo_test.py",
+        "--",
+        "-p",
+        "archmeld-core",
+        "--test",
+        "resource_lab",
+        "--",
+        "--ignored",
+        "--nocapture"
+      ],
+      "exit_code": 0,
+      "log": "lab.log"
+    }
+  },
+  "verification": {
+    "focused_suites": {
+      "core_lib": "47 passed",
+      "bridge_import": "11 passed",
+      "query_api/query_filters/query_pagination/brief/context_pack/context_relevance/source_search": "32 passed",
+      "human_evidence": "3 passed",
+      "diff_review": "11 passed",
+      "verification": "9 passed",
+      "offline_report": "2 passed",
+      "source_file_api": "3 passed",
+      "runtime_causal/runtime_timeline/tracy_native/perfetto_native/scenario_trace_link": "16 passed",
+      "evidence_transaction/snapshot_capture/lifecycle/ledger_migration/scip_import/interpretation/cognition": "49 passed",
+      "blueprint_rules": "8 passed",
+      "drift_recovery": "11 passed (includes graph segment manifest GC assertion)",
+      "api_lib": "6 passed",
+      "api_cli_exit": "8 passed",
+      "architecture_debt": "passed",
+      "surface_effects": "passed (39 CLI / 70 HTTP)"
+    },
+    "fast_lane": {
+      "command": [
+        "python",
+        "tooling/test_lane.py",
+        "--lane",
+        "fast",
+        "--check-budget"
+      ],
+      "exit_code": 0,
+      "duration_s": 1209.937,
+      "target_fast_gb": 6.33,
+      "duplicates_gb": 0.95,
+      "budget_ok": true,
+      "note": "long duration because cleanup had removed target-fast build-script outputs, forcing a dependency rebuild; all 75 test binaries reported ok/0 failed"
+    },
+    "core_lib": "47 passed (includes schema v18->28 upgrade and payload unit tests)",
+    "api_all": "archmeld-api --lib --bins --tests exit 0 (no failed tests)"
+  }
+}

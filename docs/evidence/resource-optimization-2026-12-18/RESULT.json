@@ -1,0 +1,167 @@
+{
+  "schema_version": "1.0",
+  "recorded_at": "2026-12-18",
+  "scope": "resource optimization P0: retention deadlock, failed/staged imports, free-page reclaim, unchanged-index reuse, numeric-check read-only, storage attribution",
+  "root_causes_fixed": [
+    "derived syntax evidence pinned every indexed snapshot in retention_references",
+    "snapshot deletion left evidence artifact_refs that kept export blobs as GC roots",
+    "published multi-batch run_batches is_final=0 rows were misread as active_import",
+    "failed multi-batch imports leaked staging/run_batches/generation and pinned snapshot",
+    "staging deletion left ~40% freelist because incremental_vacuum was never run",
+    "unchanged index/refresh re-ran helper and conflicted on run_id-bound entity payload",
+    "numeric-check persisted predicate artifacts into CAS despite read-only contract",
+    "storage status omitted component bytes for caches/staging/sandboxes/backups",
+    "index-work leaked when helper spawn returned an error"
+  ],
+  "changes": [
+    "retention.rs: syntax evidence no longer pins; non-syntax does; delete evidence artifact_refs; published generation excluded from active_import; reclaim free pages",
+    "store/import.rs: abort_generation removes run_batches rows",
+    "evidence/bridge.rs: abort generation on import error; reclaim free pages after import",
+    "store/mod.rs: reclaim_free_pages() single transaction around incremental_vacuum; storage_stats component_bytes",
+    "commands/index.rs: clean-snapshot reuse for index/refresh with matching options; cleanup index-work on spawn error",
+    "change/predicate + verification: numeric-check hashes artifacts without persisting; verification still persists",
+    "ops/storage.rs + commands/storage.rs: storage prune --snapshots-keep"
+  ],
+  "controlled_measurement": {
+    "fixture": {
+      "source_files": 120,
+      "source_bytes": 193630,
+      "synthetic_entities": 9600,
+      "synthetic_relations": 9599
+    },
+    "before_p0": {
+      "first_index_db_bytes": 78213120,
+      "first_index_freelist_pages": 7755,
+      "first_index_page_count": 19095,
+      "first_index_freelist_ratio": 0.4062,
+      "first_index_cas_bytes": 3294155,
+      "unchanged_reindex": "conflict; 9500 staging_entities + 9599 staging_relations + 19 run_batches left; 72.88 MiB live after VACUUM",
+      "two_snapshot_db_bytes_file": 124080128,
+      "two_snapshot_db_bytes_after_vacuum": 88637440,
+      "snapshot_prune": "old snapshot retained by evidence reason; export rooted"
+    },
+    "after_p0": {
+      "first_index_db_bytes": 47362048,
+      "first_index_freelist_pages": 0,
+      "first_index_wal_bytes": 0,
+      "first_index_cas_bytes": 3226955,
+      "unchanged_reindex": {
+        "state": "reused",
+        "index_reuse": true,
+        "duration_s": 1.653,
+        "new_snapshots": 0,
+        "new_artifacts": 0
+      },
+      "two_snapshot_db_bytes": 94117888,
+      "two_snapshot_freelist_pages": 0,
+      "two_snapshot_artifacts_bytes": 6348273,
+      "prune_snapshots_keep_1": {
+        "deleted_snapshots": 1,
+        "entities_before": 19200,
+        "entities_after": 9600,
+        "db_bytes_after": 47525888,
+        "artifact_refs_after": 1
+      },
+      "gc_after_prune": {
+        "deleted_objects": 3,
+        "freed_bytes": 3034905,
+        "objects_bytes_before": 6348273,
+        "objects_bytes_after": 3313368
+      }
+    }
+  },
+  "p1a_export_compression": {
+    "media_type": "application/gzip",
+    "encoding": "binary",
+    "raw_export_bytes_approx": 2674290,
+    "gzip_export_artifact_bytes": 157211,
+    "first_index_artifacts_bytes_before": 3226955,
+    "first_index_artifacts_bytes_after": 376965,
+    "cas_reduction_factor": 8.56,
+    "sqlite_bytes_unchanged": 47362048,
+    "roundtrip_test": "bridge_import::call_sites_and_producer_resolution_are_preserved_not_promoted"
+  },
+  "p1b_runtime_metric_chunks": {
+    "schema_version": 23,
+    "chunk_samples": 4096,
+    "t3": {
+      "events": 1000000,
+      "spans": 100000,
+      "samples": 900000,
+      "artifact_bytes": 81728764,
+      "db_bytes_before": 169086976,
+      "db_bytes_after": 23470080,
+      "import_ms_before": 65930,
+      "import_ms_after": 30688,
+      "db_reduction_factor": 7.2
+    },
+    "tests": "runtime_causal 3, runtime_timeline 1, perfetto_native 5, tracy_native 3, t3_stress 2 passed"
+  },
+  "p1c_runtime_span_link_chunks": {
+    "schema_version": 24,
+    "span_chunk_size": 1024,
+    "link_chunk_size": 1024,
+    "t3": {
+      "db_bytes_original": 169086976,
+      "db_bytes_p1b": 23470080,
+      "db_bytes_p1c": 4812800,
+      "db_reduction_vs_original": 35.1,
+      "import_ms_original": 65930,
+      "import_ms_p1c": 36912,
+      "artifact_bytes": 81728764,
+      "combined_bytes_p1c": 86541564
+    },
+    "tests": "runtime_causal 3, runtime_timeline 1, perfetto_native 5, tracy_native 3, t3_stress 2 passed"
+  },
+  "p1d_runtime_artifact_compression": {
+    "schema_version": 25,
+    "media_type": "application/gzip",
+    "t3": {
+      "artifact_raw_bytes": 81728764,
+      "artifact_stored_bytes": 4135840,
+      "artifact_reduction_factor": 19.76,
+      "db_bytes": 4812800,
+      "physical_trace_state_bytes": 8948640,
+      "physical_reduction_vs_original": 28.0,
+      "import_ms": 36895
+    },
+    "tests": "runtime_causal, runtime_timeline, perfetto_native, tracy_native, offline_report, scenario_trace_link, trace_import_cli, report_http, t3_stress passed"
+  },
+  "p1e_helper_cache_hygiene": {
+    "runtime_call_edges_dedup": "delete prior derived RuntimeCalls, dedupe within run; test runtime_call_edges_do_not_duplicate_across_runs passed",
+    "helper_crash_markers": "sweep_orphans at startup, clear at successful exit",
+    "storage_prune_clear_index_cache": "dry-run bytes + apply deletes index-graph/codegraph; core and CLI tests passed"
+  },
+  "verification": {
+    "core_lib": "44 passed",
+    "api_lib": "6 passed",
+    "api_bin": "19 passed",
+    "drift_recovery": "8 passed",
+    "runtime_causal": "3 passed",
+    "query_api": "6 passed",
+    "diff_review": "11 passed",
+    "verification": "9 passed",
+    "cli_exit": "7 passed",
+    "authority_http": "4 passed",
+    "http_contract": "3 passed",
+    "trace_import_cli_numeric_check": "1 passed (CAS object count unchanged)",
+    "architecture_debt": "passed",
+    "surface_effects": "passed (38 CLI / 70 HTTP)",
+    "fast_lane": {
+      "command": "python tooling/test_lane.py --lane fast --check-budget",
+      "exit_code": 0,
+      "duration_s": 430.61,
+      "target_fast_gb": 6.3,
+      "duplicates_gb": 1.03,
+      "post_sweep_target_fast_gb": 5.26,
+      "post_sweep_duplicates_gb": 0.0,
+      "budget_ok": true
+    }
+  },
+  "remaining": [
+    "default/auto retention policy remains opt-in; use storage prune --snapshots-keep",
+    "full export NDJSON artifact per retained snapshot and per-snapshot full graph rows need P1/P2 redesign",
+    "P1 representation compression (short IDs, compressed/overlay payload, columnar runtime samples)",
+    "P2 content-addressed graph segments and snapshot overlay"
+  ]
+}

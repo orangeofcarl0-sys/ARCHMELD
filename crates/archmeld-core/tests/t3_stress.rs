@@ -33,8 +33,8 @@ const STORM_ENTITIES_PER_BATCH: usize = 100;
 const STORM_BUDGET: Duration = Duration::from_secs(180);
 
 struct Fixture {
-    _dir: tempfile::TempDir,
     store: Store,
+    _dir: tempfile::TempDir,
     snapshot_id: String,
     config_digest: String,
     file_path: String,
@@ -173,6 +173,11 @@ fn million_event_trace_import_stays_within_budget() {
     let artifact_size = summary["artifact_size"].as_u64().unwrap();
     assert!(artifact_size > 50_000_000, "the trace artifact is substantial");
     assert!(artifact_size <= ARTIFACT_BUDGET, "artifact is {artifact_size} bytes");
+    let stored_size = summary["artifact_stored_size"].as_u64().unwrap();
+    assert!(
+        stored_size < artifact_size,
+        "the stored artifact must be compressed: raw {artifact_size}, stored {stored_size}"
+    );
     let db_size = fs::metadata(fixture._dir.path().join("state/state.sqlite3"))
         .unwrap()
         .len();
@@ -213,6 +218,13 @@ fn million_event_trace_import_stays_within_budget() {
                 "budgets are local wall-clock/size ceilings, not cross-machine latency guarantees",
             ],
         }));
+    }
+    // The raw 81.7 MB trace is only needed while the import and assertions
+    // run. On success the bytes live in the CAS; keep the file for a failed
+    // run or when an operator explicitly asks for it.
+    if std::env::var("ARCHMELD_KEEP_T3_TRACE").ok().as_deref() != Some("1") {
+        let _ = fs::remove_file(&raw_path);
+        let _ = fs::remove_dir(&artifact_dir);
     }
 }
 

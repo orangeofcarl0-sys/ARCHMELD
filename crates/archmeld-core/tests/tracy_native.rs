@@ -11,13 +11,14 @@ use archmeld_core::trace_adapters::{TraceLocator, TraceMeta};
 use archmeld_core::tracy_csv::{import_tracy_capture, tracy_csv};
 use serde_json::{json, Value};
 use std::fs;
+use std::io::Read;
 use std::path::Path;
 
 const PROJECT: &str = "project.tracy";
 
 struct Fixture {
-    _dir: tempfile::TempDir,
     store: Store,
+    _dir: tempfile::TempDir,
     snapshot_id: String,
     config_digest: String,
 }
@@ -219,8 +220,14 @@ fn tracy_capture_is_retained_and_imported() {
         .read_blob_bytes(timeline["artifact_digest"].as_str().unwrap())
         .unwrap()
         .unwrap();
-    let normalized: Value = serde_json::from_slice(&run_artifact).unwrap();
-    let native_digest = normalized["capture"]["native_artifact"]["artifact_digest"]
+    let mut manifest_json = Vec::new();
+    flate2::read::GzDecoder::new(run_artifact.as_slice())
+        .read_to_end(&mut manifest_json)
+        .unwrap();
+    let manifest: Value = serde_json::from_slice(&manifest_json).unwrap();
+    assert_eq!(manifest["schema"], json!("artifact-manifest-v2"));
+    assert_eq!(manifest["kind"], json!("runtime_trace_manifest"));
+    let native_digest = manifest["summaries"]["capture"]["native_artifact"]["artifact_digest"]
         .as_str()
         .unwrap()
         .to_string();

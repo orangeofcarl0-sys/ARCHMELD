@@ -21,7 +21,7 @@ fn csharp_ls_partial_delegates_and_cross_file_rename(){
  let snap=capture_snapshot(&mut st,P,&root,&SnapshotInputs{build_config:json!({"kind":"csharp","tfm":"net8.0"}),environment:json!({"os":"test"})},&SnapshotOptions{include_untracked:true,..SnapshotOptions::default()}).unwrap();
  let Some(dotnet)=support::require_tool("ARCHMELD_DOTNET", "dotnet8/dotnet.exe") else {return};
  let dn=dotnet.parent().expect("dotnet root").to_string_lossy().into_owned();
- let s=LspSession::start(&LspServerSpec{id:"csharp-ls".into(),program:exe,args:vec![],cwd:root.clone(),env:vec![("DOTNET_ROOT".into(),dn.clone()),("PATH".into(),format!("{dn};{}",std::env::var("PATH").unwrap_or_default()))],initialization_options:None},&SpawnPermission::grant("grant.b013.csharp","C# pack test"),&support::audit_path(&root,"csharp-audit")).expect("start");
+ let s=LspSession::start(&LspServerSpec{id:"csharp-ls".into(),program:exe,args:vec![],cwd:root.clone(),env:vec![("DOTNET_ROOT".into(),dn.clone()),("PATH".into(),format!("{dn};{}",std::env::var("PATH").unwrap_or_default())),support::dotnet_path_guard()],initialization_options:None},&SpawnPermission::grant("grant.b013.csharp","C# pack test"),&support::audit_path(&root,"csharp-audit")).expect("start");
  s.initialize(&root).expect("initialize");
  for f in ["Util.cs","Other.cs","Program.cs"]{let t=fs::read_to_string(root.join(f)).unwrap();s.did_open(&root.join(f),"csharp",&t).unwrap();}
  let util=fs::read_to_string(root.join("Util.cs")).unwrap();let (l,c)=pos(&util,"Helper");

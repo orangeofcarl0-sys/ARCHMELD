@@ -423,15 +423,8 @@ fn verify_source_reference(
         return Ok(("unverified".to_string(), None));
     }
     let entity_id: Option<String> = store
-        .conn
-        .query_row(
-            "SELECT entity_id FROM entities
-             WHERE project_id=?1 AND snapshot_id=?2 AND qualified_name=?3
-             ORDER BY entity_id LIMIT 1",
-            (project_id, snapshot_id, qualified_name),
-            |row| row.get(0),
-        )
-        .ok();
+        .find_entity_by_qualified_name(project_id, snapshot_id, qualified_name)?
+        .and_then(|entity| entity["id"].as_str().map(str::to_string));
     Ok((
         if entity_id.is_some() {
             "resolved_with_entity".to_string()
@@ -460,16 +453,14 @@ fn verify_architecture_references_with_references(
     let mut matched_members = 0usize;
     for component in &architecture.components {
         for entity_id in &component.member_entity_ids {
-            let exists: Option<String> = store
-                .conn
-                .query_row(
-                    "SELECT entity_id FROM entities
-                     WHERE project_id=?1 AND snapshot_id=?2 AND entity_id=?3",
-                    (&architecture.project_id, &architecture.snapshot_id, entity_id),
-                    |row| row.get(0),
+            let exists = store
+                .entity_exists(
+                    &architecture.project_id,
+                    &architecture.snapshot_id,
+                    entity_id,
                 )
-                .ok();
-            if exists.is_some() {
+                .unwrap_or(false);
+            if exists {
                 matched_members += 1;
             } else {
                 missing_members.push(json!({
@@ -483,16 +474,14 @@ fn verify_architecture_references_with_references(
     let mut missing_evidence: Vec<Value> = Vec::new();
     for component in &architecture.components {
         for evidence_id in &component.evidence_ids {
-            let exists: Option<String> = store
-                .conn
-                .query_row(
-                    "SELECT evidence_id FROM evidence
-                     WHERE project_id=?1 AND snapshot_id=?2 AND evidence_id=?3",
-                    (&architecture.project_id, &architecture.snapshot_id, evidence_id),
-                    |row| row.get(0),
+            let exists = store
+                .evidence_exists(
+                    &architecture.project_id,
+                    &architecture.snapshot_id,
+                    evidence_id,
                 )
-                .ok();
-            if exists.is_none() {
+                .unwrap_or(false);
+            if !exists {
                 missing_evidence.push(json!({
                     "component_id": component.id,
                     "evidence_id": evidence_id,
@@ -503,16 +492,14 @@ fn verify_architecture_references_with_references(
     }
     for dependency in &architecture.dependencies {
         for evidence_id in &dependency.evidence_ids {
-            let exists: Option<String> = store
-                .conn
-                .query_row(
-                    "SELECT evidence_id FROM evidence
-                     WHERE project_id=?1 AND snapshot_id=?2 AND evidence_id=?3",
-                    (&architecture.project_id, &architecture.snapshot_id, evidence_id),
-                    |row| row.get(0),
+            let exists = store
+                .evidence_exists(
+                    &architecture.project_id,
+                    &architecture.snapshot_id,
+                    evidence_id,
                 )
-                .ok();
-            if exists.is_none() {
+                .unwrap_or(false);
+            if !exists {
                 missing_evidence.push(json!({
                     "source_id": dependency.source_id,
                     "target_id": dependency.target_id,

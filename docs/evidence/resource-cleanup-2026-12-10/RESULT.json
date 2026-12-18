@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "recorded_at": "2026-12-10T03:18:46Z",
+  "mode": "apply",
+  "temp_cutoff": "2026-12-01",
+  "deps": "keep-newest",
+  "planned": {
+    "actions": 19546,
+    "bytes": 152705475114,
+    "by_group": {
+      "temp": 25257320315,
+      "target": 34290830595,
+      "target-linux": 3069920304,
+      "deps": 80685034892,
+      "build": 7458886069,
+      "_dl": 569712708,
+      "sccache": 989884609,
+      "dist": 383885622
+    }
+  },
+  "deleted_bytes": 152705475114,
+  "deleted_gib": 142.22,
+  "free_before_gib": 49.47,
+  "free_after_gib": 187.58,
+  "errors": [],
+  "verification": {
+    "command_id": "resource-cleanup-fast-lane-2026-12-10",
+    "exit_code": 0,
+    "duration_s": 1193.193,
+    "jobs": 2,
+    "target_mb_after": 13278,
+    "free_gib_after": 183.8,
+    "note": "fast lane rebuilt from the reduced target; elapsed 19m53s"
+  }
+}

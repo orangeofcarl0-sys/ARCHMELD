@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "recorded_at": "2026-12-19",
+  "scope": "artifact lifecycle architecture foundation",
+  "schema_version_db": 29,
+  "implemented": [
+    "artifact registry + artifact-manifest-v2 deterministic gzip helpers",
+    "schema 29 working_copies/storage_policy/artifact_kind/payload_format/artifact_format",
+    "working-copy guards for changesets, sandboxes, report staging, index work; maintain sweep",
+    "import self checkpoint/reclaim; indexed-artifact backup (skips unindexed orphans); manifest-aware GC expansion",
+    "storage policy/maintain CLI and status registry/unclassified/working copies/cache fields",
+    "snapshot header-v2 compressed single-authority manifest + rebuildable files projection",
+    "graph manifest v2 sidecars/bloom/summaries + lazy bounded chunk cache + lazy consumers",
+    "resource_invariants and CLI policy/maintain tests",
+    "legacy full payload, legacy snapshot/files, legacy graph v1 and SQL fallbacks preserved"
+  ],
+  "verification": {
+    "core_lib": "51 passed",
+    "resource_invariants": "2 passed",
+    "focused_integration": "bridge_import 11, query_api 6, query_filters 4, query_pagination 1, brief 15, source_search 1, evidence_transaction 10, human_evidence 3, offline_report 2, drift_recovery 11, runtime_causal 3, runtime_timeline 1, verification 9, scenario_sandbox 4, changeset_stage 2, cognition_map 11, context_relevance 3",
+    "cli_exit": "storage_policy_and_maintain_apply_are_explicit passed",
+    "architecture_debt": "passed",
+    "surface_effects": "passed (41 CLI / 70 HTTP)",
+    "api_all": "exit 0",
+    "fast_lane": {
+      "command": [
+        "python",
+        "tooling/test_lane.py",
+        "--lane",
+        "fast",
+        "--check-budget"
+      ],
+      "exit_code": 0,
+      "duration_s": 449.406,
+      "target_fast_gb": 6.41,
+      "duplicates_gb": 0.95,
+      "budget_ok": true
+    }
+  },
+  "remaining": [
+    "MCP/status/brief/report materialize full arrays before cap in some paths"
+  ],
+  "resolved_in_followup": [
+    "runtime trace artifact + SQLite chunks duplicate representation",
+    "export proof per-snapshot full compressed blob; no shared chunk manifest"
+  ],
+  "followup_evidence": "docs/evidence/artifact-manifests-2026-12-19/"
+}

@@ -1,0 +1,94 @@
+{"cargo_test": {"lane": "canonical", "profile": "dev", "target_dir": "<path>", "target_dir_resolved": "<path>", "rust_toolchain": "1.94.1-x86_64-pc-windows-gnu", "archmeld_rust_toolchain": "1.94.1-x86_64-pc-windows-gnu", "mingw_bin": "<path>", "libclang": "<path>", "bindgen_args": "-I<path> -I<path>", "cxxflags": "-include cstdint", "dev_cxxflags": "-include cstdint", "cargo_incremental": "0", "temp": "<path>", "rocksdb_source": "source", "rocksdb_lib_dir": null, "linker": "bfd", "rustc_wrapper": null, "sccache_dir": null, "rustc": {"argv": ["<path><identity>\\.cargo\\bin\\rustc.EXE", "-vV"], "exit": 0, "first_line": "rustc 1.94.1 (e408947bf 2026-03-25)"}, "cargo": {"argv": ["<path><identity>\\.cargo\\bin\\cargo.EXE", "--version"], "exit": 0, "first_line": "cargo 1.94.1 (29ea6fb6a 2026-03-24)"}, "argv": ["cargo", "test", "--offline", "--locked", "-j", "2", "--target-dir", "<path>", "-p", "archmeld-core", "--test", "resource_lab", "--", "--ignored", "--nocapture"]}}
+   Compiling archmeld-core v0.1.0 (<path>
+warning: variable does not need to be mutable
+   --> crates\archmeld-core\src\change\apply.rs:348:9
+    |
+348 |     let mut applying = append_state_with_journal(
+    |         ----^^^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+  --> crates\archmeld-core\src\change\units.rs:75:13
+   |
+75 |         let mut registry = Self {
+   |             ----^^^^^^^^
+   |             |
+   |             help: remove this `mut`
+
+warning: field `line` is never read
+  --> crates\archmeld-core\src\evidence\bridge.rs:69:5
+   |
+64 | struct EdgeRec {
+   |        ------- field in this struct
+...
+69 |     line: Option<u64>,
+   |     ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `git_tree_oid` is never used
+   --> crates\archmeld-core\src\evidence\snapshot.rs:856:15
+    |
+856 | pub(crate) fn git_tree_oid(root: &Path, revision: &str) -> Option<String> {
+    |               ^^^^^^^^^^^^
+
+warning: method `next_event_sequence` is never used
+    --> crates\archmeld-core\src\evidence\store\mod.rs:2918:19
+     |
+ 237 | impl Store {
+     | ---------- method in this implementation
+...
+2918 |     pub(crate) fn next_event_sequence(&self, project_id: &str) -> Result<i64> {
+     |                   ^^^^^^^^^^^^^^^^^^^
+
+warning: methods `is_dimensionless` and `scale` are never used
+  --> crates\archmeld-core\src\change\units.rs:21:12
+   |
+20 | impl Dimension {
+   | -------------- methods in this implementation
+21 |     pub fn is_dimensionless(&self) -> bool {
+   |            ^^^^^^^^^^^^^^^^
+...
+25 |     pub fn scale(&self) -> f64 {
+   |            ^^^^^
+
+warning: function `parse` is never used
+   --> crates\archmeld-core\src\change\units.rs:122:8
+    |
+122 | pub fn parse(expression: &str) -> Result<Dimension> {
+    |        ^^^^^
+
+warning: function `equivalent` is never used
+   --> crates\archmeld-core\src\change\units.rs:158:8
+    |
+158 | pub fn equivalent(left: &str, right: &str) -> Result<bool> {
+    |        ^^^^^^^^^^
+
+warning: field `session_id` is never read
+   --> crates\archmeld-core\src\surface\lsp.rs:206:5
+    |
+199 | pub struct LspSession {
+    |            ---------- field in this struct
+...
+206 |     session_id: String,
+    |     ^^^^^^^^^^
+
+warning: `archmeld-core` (lib) generated 9 warnings (run `cargo fix --lib -p archmeld-core` to apply 2 suggestions)
+    Finished `test` profile [unoptimized] target(s) in 45.56s
+     Running tests\resource_lab.rs (target-canonical\debug\deps\resource_lab-adcccf252f6c7dbc.exe)
+
+running 1 test
+snapshot first: sha256:8827a0c8bfd3c39d3aebae2d8cf81d04dd228b8cdb9191bfc449205346bdc44e
+imported run.lab.one: entities=9600 relations=9599 evidence=1 diagnostics=0
+after_first: db=937984 wal=12392 cas=413022 freelist=0 graphs=1 entity_rows=0 relation_rows=0 evidence_rows=0 row_counts={"access_audit":0,"idempotency":0,"index_runs":0,"jobs":0,"retention_runs":0,"runtime_runs":0,"snapshots":1,"storage_runs":1}
+snapshot second: sha256:6b70a38c8f38478e3ed7de81a4b32dfae6eddc5c461cf9878027b6e563f9a56c
+imported run.lab.two: entities=9600 relations=9599 evidence=1 diagnostics=0
+after_second: db=1077248 wal=12392 cas=478802 freelist=0 graphs=2 entity_rows=0 relation_rows=0 evidence_rows=0 row_counts={"access_audit":0,"idempotency":0,"index_runs":0,"jobs":0,"retention_runs":0,"runtime_runs":0,"snapshots":2,"storage_runs":2}
+state_file_bytes=1077248
+test controlled_resource_lab_measurement ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.66s
+

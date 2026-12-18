@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0",
+  "recorded_at": "2026-12-02",
+  "head_at_recording": "195c388d",
+  "working_tree": "dirty (this change)",
+  "scope": "C# language tests leaked dead .dotnet\tools entries into the persistent user Path",
+  "root_cause": "language_matrix, language_medium_projects, language_rename_apply and language_runtime_linkage pointed DOTNET_CLI_HOME at a per-run temporary directory. On first run the .NET SDK appended <home>/.dotnet/tools to the user PATH because DOTNET_ADD_GLOBAL_TOOLS_TO_PATH defaults to true. The temporary directory was deleted; the PATH entry was not.",
+  "fix": {
+    "test_support": "crates/archmeld-core/tests/support/mod.rs: dotnet_cli_env + with_dotnet_path_guard",
+    "call_sites": [
+      "crates/archmeld-core/tests/language_matrix.rs",
+      "crates/archmeld-core/tests/language_medium_projects.rs",
+      "crates/archmeld-core/tests/language_rename_apply.rs",
+      "crates/archmeld-core/tests/language_runtime_linkage.rs",
+      "crates/archmeld-core/tests/csharp_pack.rs"
+    ],
+    "regression_guard": "crates/archmeld-core/tests/dotnet_path_guard.rs rejects any raw DOTNET_CLI_HOME outside support::dotnet_cli_env and asserts the guard pair",
+    "cleanup_tool": "tooling/dotnet_path.py audit|apply|restore (dry-run default, JSON backup before apply)"
+  },
+  "before": {
+    "entries": 424,
+    "chars": 31299,
+    "sha256": "d07cee3ef080ddf91f381dda9c3c828c98bdc2a4a00495b432b929f26c755bdd"
+  },
+  "removed": {
+    "total": 399,
+    "archmeld_temp": 340,
+    "user_temp": 57,
+    "windows_temp": 2,
+    "chars": 30218
+  },
+  "after": {
+    "entries": 25,
+    "chars": 1081,
+    "sha256": "474e871f2edb9b38255a5c10c05b8efbf1e02707e6a1d37cddf7ad14858d8767"
+  },
+  "backup": {
+    "path": "<path><identity>\\AppData\\Local\\ARCHMELD\\path-backups\\user-path-20261202T080545Z.json",
+    "sha256": "d74c6e9e21105b6be4dc3d8ea24f7012b131390fd9b648481f2bca9d6c30e744",
+    "raw_sha256": "d07cee3ef080ddf91f381dda9c3c828c98bdc2a4a00495b432b929f26c755bdd",
+    "value_type": "REG_EXPAND_SZ"
+  },
+  "verification": {
+    "audit_after_cleanup_removed": 0,
+    "live_user_dotnet_tools_retained": true,
+    "controlled_build_with_fresh_home_and_guard_kept_path_unchanged": true,
+    "guard_test": {
+      "exit_code": 0,
+      "tests_passed": 2
+    },
+    "fast_lane": {
+      "command_id": "dotnet-path-fast-lane-2026-12-02b",
+      "exit_code": 0,
+      "duration_s": 385.245
+    }
+  },
+  "commands": [
+    {
+      "id": "dotnet-path-cleanup-2026-12-02",
+      "exit_code": 0
+    },
+    {
+      "id": "dotnet-path-guard-test-2026-12-02",
+      "exit_code": 0
+    },
+    {
+      "id": "dotnet-path-fast-lane-2026-12-02",
+      "exit_code": 1,
+      "note": "first attempt: gcc absent from resolved PATH; rerun pinned ARCHMELD_MINGW_BIN"
+    },
+    {
+      "id": "dotnet-path-fast-lane-2026-12-02b",
+      "exit_code": 0
+    }
+  ],
+  "notes": [
+    "Existing terminals keep their inherited PATH; open a new terminal (or sign out) after the WM_SETTINGCHANGE broadcast.",
+    "Only dead .dotnet\tools entries under the supplied temp roots were removed; no live or non-dotnet entry was touched.",
+    "The cleanup list and tool output are in baseline/logs/dotnet-path-cleanup-2026-12-02.stdout.log; the raw path is only in the local backup, not in the repository."
+  ]
+}

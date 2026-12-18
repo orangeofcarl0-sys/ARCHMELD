@@ -238,16 +238,10 @@ pub(super) fn resolve_metric_mappings(
             );
             continue;
         }
-        let exists: Option<String> = store
-            .conn
-            .query_row(
-                "SELECT entity_id FROM entities
-                 WHERE project_id=?1 AND snapshot_id=?2 AND entity_id=?3",
-                (request.project_id, snapshot_id, &entity_id),
-                |row| row.get(0),
-            )
-            .ok();
-        if exists.is_none() {
+        let exists = store
+            .entity_exists(request.project_id, snapshot_id, &entity_id)
+            .unwrap_or(false);
+        if !exists {
             report.unknown_entity += 1;
             push_sample(
                 &mut report.missing_samples,

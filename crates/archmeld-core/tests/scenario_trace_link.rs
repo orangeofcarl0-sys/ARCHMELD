@@ -23,9 +23,9 @@ static EVIDENCE_LOCK: Mutex<()> = Mutex::new(());
 const P: &str = "project.trace.link";
 
 struct Fixture {
-    _dir: tempfile::TempDir,
     root: PathBuf,
     store: Store,
+    _dir: tempfile::TempDir,
     snapshot_id: String,
     config_digest: String,
 }

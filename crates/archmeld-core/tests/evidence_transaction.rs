@@ -13,8 +13,8 @@ const PROJECT: &str = "project.test";
 const RUN: &str = "run.syntax";
 
 struct Fixture {
-    _dir: tempfile::TempDir,
     store: Store,
+    _dir: tempfile::TempDir,
     snapshot_id: String,
     config_digest: String,
     source_digest: String,

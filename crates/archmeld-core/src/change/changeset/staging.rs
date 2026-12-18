@@ -280,13 +280,24 @@ fn seed_staging(store: &mut Store, payload: &Value, staging: &Path) -> Result<()
     let metadata_path = staging.join(STAGING_METADATA);
     let marker = staging.join(SEED_MARKER);
     if !metadata_path.exists() && marker.exists() {
-        // A previous seed was interrupted. Preserve it for audit and start a
-        // fresh staging directory; never delete it in place.
+        // A previous seed was interrupted. Preserve it for audit with a
+        // bounded retention TTL and start a fresh staging directory.
         let archived = staging.with_file_name(format!(
             "{changeset_id}.incomplete.{}",
             crate::store::now_unix()
         ));
         fs::rename(staging, &archived)?;
+        let archived_expiry =
+            Some(crate::store::default_retained_expiry(crate::store::now_unix()));
+        let _ = store.register_working_copy(&crate::store::WorkingCopySpec {
+            kind: "changeset_incomplete",
+            project_id: Some(project_id),
+            owner_type: "changeset",
+            owner_id: changeset_id,
+            path: &archived,
+            expires_at: archived_expiry,
+            reason: Some("interrupted staging seed archived for audit"),
+        });
     }
     if metadata_path.exists() {
         let text = fs::read_to_string(&metadata_path)
@@ -302,6 +313,7 @@ fn seed_staging(store: &mut Store, payload: &Value, staging: &Path) -> Result<()
             ));
         }
         let _ = fs::remove_file(staging.join(SEED_MARKER));
+        register_staging_copy(store, project_id, changeset_id, &staging)?;
         return Ok(());
     }
     if staging.exists() {
@@ -370,6 +382,26 @@ fn seed_staging(store: &mut Store, payload: &Value, staging: &Path) -> Result<()
     .map_err(|err| CoreError::invalid(format!("staging metadata: {err}")))?;
     fs::write(&metadata_path, text)?;
     let _ = fs::remove_file(&marker);
+    register_staging_copy(store, project_id, changeset_id, &staging)?;
+    Ok(())
+}
+
+fn register_staging_copy(
+    store: &mut Store,
+    project_id: &str,
+    changeset_id: &str,
+    staging: &Path,
+) -> Result<()> {
+    let expires_at = Some(crate::store::default_retained_expiry(crate::store::now_unix()));
+    store.register_working_copy(&crate::store::WorkingCopySpec {
+        kind: "changeset_staging",
+        project_id: Some(project_id),
+        owner_type: "changeset",
+        owner_id: changeset_id,
+        path: staging,
+        expires_at,
+        reason: Some("editable ChangeSet staging tree"),
+    })?;
     Ok(())
 }
 

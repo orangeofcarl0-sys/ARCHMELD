@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
 const PROJECT: &str = "project.http.scenario";
@@ -35,6 +35,7 @@ fn start(state: &Path, workspace: &Path) -> Server {
         .arg(state)
         .args(["--port", "0", "--no-auth", "--allow-workspace"])
         .arg(workspace)
+        .arg("--allow-scenario-execution")
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
@@ -52,6 +53,20 @@ fn start(state: &Path, workspace: &Path) -> Server {
 
 fn http(server: &Server, method: &str, path: &str, body: Option<&Value>) -> (u16, Value) {
     http_at(&server.endpoint, method, path, body)
+}
+
+fn issue_grant(server: &Server, handle: &str, snapshot: &str, grant_id: &str) {
+    let body = json!({
+        "project_id": PROJECT,
+        "kind": "scenario",
+        "workspace_handle": handle,
+        "snapshot_id": snapshot,
+        "reason": "http test",
+        "idempotency_key": format!("issue-{grant_id}"),
+        "grant_id": grant_id,
+    });
+    let (status, value) = http(server, "POST", "/v1/grants", Some(&body));
+    assert_eq!(status, 200, "{value}");
 }
 
 fn http_at(endpoint: &str, method: &str, path: &str, body: Option<&Value>) -> (u16, Value) {
@@ -128,6 +143,7 @@ fn scenario_http_requires_grant_and_persists_the_run() {
     let digest = hash::digest_bytes(canonical.to_string_lossy().as_bytes());
     let handle = format!("ws.{}", &digest.trim_start_matches("sha256:")[..16]);
     let server = start(&state, &canonical);
+    issue_grant(&server, &handle, &snapshot.snapshot_id, "grant.http.test");
     let body = json!({
         "project_id": PROJECT,
         "snapshot_id": snapshot.snapshot_id,
@@ -135,7 +151,7 @@ fn scenario_http_requires_grant_and_persists_the_run() {
         "cwd": canonical.to_string_lossy(),
         "argv": ["python", "-c", "print(7)"],
         "timeout_ms": 10000,
-        "execution_grant": {"granted": true, "grant_id": "grant.http.test", "reason": "http test"},
+        "execution_grant": {"grant_id": "grant.http.test"},
         "run_id": "run.http.scenario.1",
     });
     let (status, run) = http(&server, "POST", "/v1/scenarios", Some(&body));
@@ -153,7 +169,7 @@ fn scenario_http_requires_grant_and_persists_the_run() {
     assert_eq!(fetched["run_id"], "run.http.scenario.1");
 
     let mut denied = body.clone();
-    denied["execution_grant"]["granted"] = json!(false);
+    denied["execution_grant"] = json!({"grant_id": "grant.http.missing"});
     denied["run_id"] = json!("run.http.scenario.denied");
     let (status, error) = http(&server, "POST", "/v1/scenarios", Some(&denied));
     assert_eq!(status, 403, "{error}");
@@ -196,6 +212,12 @@ fn scenario_http_sandbox_uses_the_snapshot_and_rejects_unknown_fields() {
     let digest = hash::digest_bytes(canonical.to_string_lossy().as_bytes());
     let handle = format!("ws.{}", &digest.trim_start_matches("sha256:")[..16]);
     let server = start(&state, &canonical);
+    issue_grant(
+        &server,
+        &handle,
+        &snapshot.snapshot_id,
+        "grant.http.sandbox",
+    );
     let body = json!({
         "project_id": PROJECT,
         "snapshot_id": snapshot.snapshot_id,
@@ -203,7 +225,7 @@ fn scenario_http_sandbox_uses_the_snapshot_and_rejects_unknown_fields() {
         "cwd": canonical.to_string_lossy(),
         "argv": ["python", "-c", "import pathlib; assert pathlib.Path('app.py').read_text() == \"print('hello')\\n\"; print('http-copy-ok')"],
         "timeout_ms": 10000,
-        "execution_grant": {"granted": true, "grant_id": "grant.http.sandbox", "reason": "http sandbox test"},
+        "execution_grant": {"grant_id": "grant.http.sandbox"},
         "run_id": "run.http.scenario.sandbox",
         "sandbox": {"mode": "workspace_copy", "include": ["app.py"], "exclude": []},
     });
@@ -271,6 +293,7 @@ fn queries_do_not_wait_for_a_long_scenario_run() {
     let digest = hash::digest_bytes(canonical.to_string_lossy().as_bytes());
     let handle = format!("ws.{}", &digest.trim_start_matches("sha256:")[..16]);
     let server = start(&state, &canonical);
+    issue_grant(&server, &handle, &snapshot.snapshot_id, "grant.http.long");
     let endpoint = server.endpoint.clone();
     let scenario_body = json!({
         "project_id": PROJECT,
@@ -279,7 +302,7 @@ fn queries_do_not_wait_for_a_long_scenario_run() {
         "cwd": canonical.to_string_lossy(),
         "argv": ["python", "-c", "import time; time.sleep(10)"],
         "timeout_ms": 15000,
-        "execution_grant": {"granted": true, "grant_id": "grant.http.long", "reason": "lock test"},
+        "execution_grant": {"grant_id": "grant.http.long"},
         "run_id": "run.http.scenario.long",
     });
     let scenario = std::thread::spawn(move || {
@@ -424,4 +447,135 @@ fn status_and_workspace_review_are_read_only_http_entries() {
     );
     assert_eq!(status, 403, "{denied}");
     assert_eq!(denied["code"], "permission_denied");
+}
+
+fn fixture_with_grant(grant_id: &str) -> (tempfile::TempDir, Server, PathBuf, String) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("workspace");
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("app.py"), "print('hello')\n").unwrap();
+    let state = dir.path().join("state");
+    let mut store = Store::open(&state).unwrap();
+    store.ensure_project(PROJECT, "expedition").unwrap();
+    let snapshot = capture_snapshot(
+        &mut store,
+        PROJECT,
+        &root,
+        &SnapshotInputs {
+            build_config: json!({"variant": "scenario-http-revoke"}),
+            environment: json!({"os": "test"}),
+        },
+        &SnapshotOptions {
+            include_untracked: true,
+            ..SnapshotOptions::default()
+        },
+    )
+    .unwrap();
+    drop(store);
+    let canonical = root.canonicalize().unwrap();
+    let digest = hash::digest_bytes(canonical.to_string_lossy().as_bytes());
+    let handle = format!("ws.{}", &digest.trim_start_matches("sha256:")[..16]);
+    let server = start(&state, &canonical);
+    issue_grant(&server, &handle, &snapshot.snapshot_id, grant_id);
+    (dir, server, canonical, snapshot.snapshot_id.clone())
+}
+
+#[test]
+fn grant_revoke_cancels_running_scenario_and_is_idempotent() {
+    let (_dir, server, root, snapshot_id) = fixture_with_grant("grant.http.revoke");
+    let endpoint = server.endpoint.clone();
+    let body = json!({
+        "project_id": PROJECT,
+        "snapshot_id": snapshot_id,
+        "workspace_handle": format!(
+            "ws.{}",
+            &hash::digest_bytes(root.canonicalize().unwrap().to_string_lossy().as_bytes())
+                .trim_start_matches("sha256:")[..16]
+        ),
+        "cwd": root.to_string_lossy(),
+        "argv": ["python", "-c", "import time; time.sleep(30)"],
+        "timeout_ms": 40000,
+        "execution_grant": {"grant_id": "grant.http.revoke"},
+        "run_id": "run.http.scenario.revoked",
+    });
+    let scenario = std::thread::spawn(move || {
+        http_at(&endpoint, "POST", "/v1/scenarios", Some(&body))
+    });
+    std::thread::sleep(std::time::Duration::from_millis(700));
+    let revoked = http(
+        &server,
+        "POST",
+        "/v1/grants/grant.http.revoke/revoke",
+        Some(&json!({"project_id": PROJECT})),
+    );
+    assert_eq!(revoked.0, 200, "{}", revoked.1);
+    assert_eq!(revoked.1["changed"], true, "{}", revoked.1);
+    assert_eq!(revoked.1["cancelled_count"], 1, "{}", revoked.1);
+    let affected = revoked.1["affected_runs"].as_array().unwrap();
+    assert_eq!(affected[0]["kind"], "scenario");
+    assert_eq!(affected[0]["run_id"], "run.http.scenario.revoked");
+    let (status, run) = scenario.join().expect("scenario thread");
+    assert_eq!(status, 200, "{run}");
+    assert_eq!(run["completion"], "cancelled", "{run}");
+    assert_eq!(run["cancelled"], true, "{run}");
+    let (status, second) = http(
+        &server,
+        "POST",
+        "/v1/grants/grant.http.revoke/revoke",
+        Some(&json!({"project_id": PROJECT})),
+    );
+    assert_eq!(status, 200, "{second}");
+    assert_eq!(second["changed"], false, "{second}");
+    assert_eq!(second["cancelled_count"], 0, "{second}");
+    assert!(second["affected_runs"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn cli_grant_revoke_cancels_http_scenario_cross_process() {
+    let (dir, server, root, snapshot_id) = fixture_with_grant("grant.http.cross");
+    let endpoint = server.endpoint.clone();
+    let handle = format!(
+        "ws.{}",
+        &hash::digest_bytes(root.canonicalize().unwrap().to_string_lossy().as_bytes())
+            .trim_start_matches("sha256:")[..16]
+    );
+    let body = json!({
+        "project_id": PROJECT,
+        "snapshot_id": snapshot_id,
+        "workspace_handle": handle,
+        "cwd": root.to_string_lossy(),
+        "argv": ["python", "-c", "import time; time.sleep(30)"],
+        "timeout_ms": 40000,
+        "execution_grant": {"grant_id": "grant.http.cross"},
+        "run_id": "run.http.scenario.cross",
+    });
+    let scenario = std::thread::spawn(move || {
+        http_at(&endpoint, "POST", "/v1/scenarios", Some(&body))
+    });
+    std::thread::sleep(std::time::Duration::from_millis(700));
+    let output = Command::new(env!("CARGO_BIN_EXE_archmeld"))
+        .args([
+            "grant",
+            "revoke",
+            "--state",
+            &dir.path().join("state").to_string_lossy(),
+            "--project",
+            PROJECT,
+            "--grant-id",
+            "grant.http.cross",
+        ])
+        .output()
+        .expect("run grant revoke");
+    assert!(
+        output.status.success(),
+        "grant revoke failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let revoked: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(revoked["changed"], true, "{revoked}");
+    assert_eq!(revoked["cancelled_count"], 1, "{revoked}");
+    let (status, run) = scenario.join().expect("scenario thread");
+    assert_eq!(status, 200, "{run}");
+    assert_eq!(run["completion"], "cancelled", "{run}");
+    assert_eq!(run["cancelled"], true, "{run}");
 }

@@ -47,15 +47,26 @@ TOOLS = {
 HASH_CANDIDATES = ["git", "node", "python", "gcc", "g++", "cmake", "ninja", "perl"]
 
 
-def run(argv: list[str], cwd: str | None = None) -> tuple[int, str]:
+def run(
+    argv: list[str], cwd: str | None = None, env: dict[str, str] | None = None
+) -> tuple[int, str]:
     try:
         proc = subprocess.run(
-            argv, capture_output=True, text=True, errors="replace", timeout=60, cwd=cwd
+            argv,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=60,
+            cwd=cwd,
+            env=env,
         )
         text = (proc.stdout or proc.stderr).strip()
         return proc.returncode, text
     except Exception as exc:  # noqa: BLE001 - recorded as a probe failure
         return 127, f"<error: {exc!r}>"
+
+
+AUTO_INSTALL_OFF = {**os.environ, "RUSTUP_AUTO_INSTALL": "0"}
 
 
 def which_any(candidates: list[str]) -> str | None:
@@ -177,7 +188,15 @@ def rust_entries() -> list[dict]:
         ("rustc-pinned-gnu", "rustc", ["-vV"]),
         ("cargo-pinned-gnu", "cargo", ["--version"]),
     ):
-        code, output = run(["rustup", "which", "--toolchain", PINNED, tool])
+        rustup_home = Path(os.environ.get("RUSTUP_HOME") or Path.home() / ".rustup")
+        direct = rustup_home / "toolchains" / PINNED / "bin" / f"{tool}.exe"
+        if direct.is_file():
+            code, output = 0, str(direct)
+        else:
+            code, output = run(
+                ["rustup", "which", "--toolchain", PINNED, tool],
+                env=AUTO_INSTALL_OFF,
+            )
         path = output.strip() if code == 0 and output.strip() else None
         version = None
         if path:
@@ -376,6 +395,22 @@ def main() -> int:
         for entry in lock["tools"]
         if entry["status"] == "missing_optional"
     ]
+    pinned_missing = [
+        entry["name"]
+        for entry in lock["tools"]
+        if entry["name"] in {"rustc-pinned-gnu", "cargo-pinned-gnu"}
+        and entry["status"] != "present"
+    ]
+    if pinned_missing and "--allow-missing" not in sys.argv:
+        print(
+            "ERROR: pinned Rust toolchain entries are missing: "
+            + ", ".join(pinned_missing)
+            + "; run `rustup toolchain install "
+            + PINNED
+            + "` (or pass --allow-missing to write an explicitly incomplete lock)",
+            file=sys.stderr,
+        )
+        return 2
     lock["summary"] = {
         "present": used,
         "missing": missing,

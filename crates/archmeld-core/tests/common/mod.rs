@@ -16,8 +16,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub struct Fixture {
-    pub _dir: tempfile::TempDir,
     pub store: Store,
+    pub _dir: tempfile::TempDir,
     pub root: PathBuf,
     pub project: String,
     pub handle: String,

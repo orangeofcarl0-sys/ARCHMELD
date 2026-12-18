@@ -961,6 +961,78 @@
       ],
       "owner_task": "B008",
       "release_scope": "R1"
+    },
+    {
+      "id": "R081",
+      "title": "CI 退出契约",
+      "level": "MUST",
+      "statement": "review-diff --exit-code、status --fail-on-stale、map check|status --exit-code 使用 0=无差异/新鲜/ok、1=有差异/缺失、2=检查无法完成；未加 flag 时保持旧退出码，码表出现在 --help 与 operator guide。",
+      "spec_id": "S11",
+      "acceptance_tests": [
+        "AT081"
+      ],
+      "owner_task": "B008",
+      "release_scope": "R1"
+    },
+    {
+      "id": "R082",
+      "title": "表面效应清单与路由覆盖",
+      "level": "MUST",
+      "statement": "surface-effects.json 逐条分类每个 CLI 命令和 live HTTP operation 的 effects 与 capability；未分类路由被拒绝；OpenAPI/design 差距以 design_operation_id 或 design_only 记录；契约版本在 Rust 与 JSON 间一致。",
+      "spec_id": "S11",
+      "acceptance_tests": [
+        "AT082"
+      ],
+      "owner_task": "B006",
+      "release_scope": "R1"
+    },
+    {
+      "id": "R083",
+      "title": "逐工具目标内容声明",
+      "level": "MUST",
+      "statement": "每个声明的 MCP 工具携带 x-returns-target-content；tools/list 在 _meta 暴露同一值；archmeld_capabilities 逐工具报告 returns_target_content。",
+      "spec_id": "S11",
+      "acceptance_tests": [
+        "AT083"
+      ],
+      "owner_task": "B006",
+      "release_scope": "R1"
+    },
+    {
+      "id": "R084",
+      "title": "命名 principal 与读范围",
+      "level": "MUST",
+      "statement": "read/propose/approve/execute/admin principal 按路由 capability 鉴权；带 project/ws 范围的凭证不能读取未授权项目或 global 路由；每个已认证请求写入 access_audit。",
+      "spec_id": "S11",
+      "acceptance_tests": [
+        "AT084"
+      ],
+      "owner_task": "B028",
+      "release_scope": "R1"
+    },
+    {
+      "id": "R085",
+      "title": "审批与执行分离",
+      "level": "MUST",
+      "statement": "配置至少两个 principal 时，apply 拒绝 approver principal 与 executor principal 相同；单 principal 部署保留旧流程并在 capabilities 明示 single_principal_override。",
+      "spec_id": "S11",
+      "acceptance_tests": [
+        "AT085"
+      ],
+      "owner_task": "B021",
+      "release_scope": "R1"
+    },
+    {
+      "id": "R086",
+      "title": "持久化执行 grant",
+      "level": "MUST",
+      "statement": "scenario/verification 只接受库中绑定 project、kind、workspace handle、可选 snapshot 且未过期、未撤销的 grant；HTTP scenario 默认关闭；grant 由 CLI 或 HTTP 签发且可列出/撤销。",
+      "spec_id": "S11",
+      "acceptance_tests": [
+        "AT086"
+      ],
+      "owner_task": "B028",
+      "release_scope": "R1"
     }
   ]
 }

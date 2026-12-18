@@ -5,7 +5,10 @@
 
 use super::*;
 use super::causal::{build_causal_report, resolve_mappings};
+use super::manifest::{build_runtime_manifest, RUNTIME_MANIFEST_FORMAT, RUNTIME_MANIFEST_KIND};
 use super::metrics::{parse_metrics, resolve_metric_mappings};
+use crate::artifact;
+use crate::store::put_blob_in_tx;
 
 pub fn import_trace(
     store: &mut Store,
@@ -14,7 +17,10 @@ pub fn import_trace(
 ) -> Result<Value> {
     validate::require_id("project_id", request.project_id)?;
     validate::require_id("run_id", request.run_id)?;
-    require_decimal("clock.origin_ns", trace["clock"]["origin_ns"].as_str().unwrap_or(""))?;
+    let origin_ns = trace["clock"]["origin_ns"]
+        .as_str()
+        .ok_or_else(|| CoreError::invalid("clock.origin_ns must be a decimal integer string"))?;
+    require_decimal("clock.origin_ns", origin_ns)?;
     let snapshot_config = load_snapshot_config(store, request.snapshot_id)?;
     let bound = match (request.snapshot_id, &snapshot_config) {
         (Some(snapshot), Some(config)) => {
@@ -85,7 +91,7 @@ pub fn import_trace(
     if clock_unit != "ns" {
         return Err(CoreError::unsupported("only nanosecond clocks are supported"));
     }
-    let origin_ns = trace["clock"]["origin_ns"].as_str().unwrap().to_string();
+    let origin_ns = origin_ns.to_string();
     let build_identity = trace["build_identity"]
         .as_object()
         .ok_or_else(|| CoreError::invalid("build_identity must be an object"))?
@@ -173,18 +179,63 @@ pub fn import_trace(
 
     let raw_bytes = serde_json::to_vec(trace)
         .map_err(|err| CoreError::Storage(format!("trace encode: {err}")))?;
-    let artifact = store.put_blob(&raw_bytes, "application/json")?;
-    let digest = hash::digest_bytes(&raw_bytes);
-    let existing: Option<String> = store
+    let artifact_raw_size = raw_bytes.len() as i64;
+    let objects = store.root().join("objects");
+    let domains_value: Vec<Value> = domains.iter().map(ClockDomain::to_json).collect();
+    let capture = trace.get("capture").cloned().unwrap_or(Value::Null);
+    // One chunked normalized manifest is the single authority for spans,
+    // links and metric samples. The full trace JSON is no longer duplicated as
+    // a CAS blob or in the runtime_*_chunks SQL tables.
+    let built = build_runtime_manifest(
+        request.project_id,
+        request.run_id,
+        request.config_digest,
+        &spans,
+        &links,
+        &metrics,
+        &domains_value,
+        &clock_kind,
+        &origin_ns,
+        &capture,
+        &causal,
+        lossy,
+        &loss_notes,
+        raw_bytes.len(),
+        &hash::digest_bytes(&raw_bytes),
+    )?;
+    let manifest_bytes = built.manifest_bytes;
+    let artifact = built.digest;
+    let pending_chunks = built.pending_chunks;
+
+    let existing: Option<(Option<String>, String)> = store
         .conn
         .query_row(
-            "SELECT artifact_digest FROM runtime_runs WHERE project_id=?1 AND run_id=?2",
+            "SELECT artifact_digest, artifact_format FROM runtime_runs
+             WHERE project_id=?1 AND run_id=?2",
             (request.project_id, request.run_id),
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .ok();
-    if let Some(existing) = existing {
-        if existing == artifact {
+    if let Some((existing_digest, format)) = existing {
+        let same_content = if existing_digest.as_deref() == Some(artifact.as_str()) {
+            true
+        } else if format == "legacy-v1" {
+            match existing_digest.as_deref() {
+                Some(digest) => match store.read_blob(digest)? {
+                    Some(bytes) => artifact::parse_compressed_or_plain_json(
+                        &bytes,
+                        "legacy runtime trace",
+                    )
+                    .map(|value| value == *trace)
+                    .unwrap_or(false),
+                    None => false,
+                },
+                None => false,
+            }
+        } else {
+            false
+        };
+        if same_content {
             let recorded: Option<Option<String>> = store
                 .conn
                 .query_row(
@@ -200,24 +251,46 @@ pub fn import_trace(
             }
             return timeline(store, request.project_id, request.run_id, None, None, MAX_TIMELINE);
         }
-        let _ = digest;
         return Err(CoreError::conflict(
             "scope_conflict: run_id already imported with different content",
         ));
     }
 
+    let existing_graph = if bound {
+        match request.snapshot_id {
+            Some(snapshot_id) => store.graph_snapshot(request.project_id, snapshot_id)?,
+            None => None,
+        }
+    } else {
+        None
+    };
     let tx = store.conn.transaction()?;
-    let domains_json =
-        serde_json::to_string(&domains.iter().map(ClockDomain::to_json).collect::<Vec<_>>())
-            .map_err(|err| CoreError::Storage(format!("clock domains encode: {err}")))?;
+    for chunk in &pending_chunks {
+        put_blob_in_tx(
+            &tx,
+            &objects,
+            chunk,
+            "application/gzip",
+            Some("runtime_chunk"),
+        )?;
+    }
+    put_blob_in_tx(
+        &tx,
+        &objects,
+        &manifest_bytes,
+        "application/gzip",
+        Some(RUNTIME_MANIFEST_KIND),
+    )?;
+    let domains_json = serde_json::to_string(&domains_value)
+        .map_err(|err| CoreError::Storage(format!("clock domains encode: {err}")))?;
     let causal_json = serde_json::to_string(&causal)
         .map_err(|err| CoreError::Storage(format!("causal report encode: {err}")))?;
     tx.execute(
         "INSERT INTO runtime_runs
          (project_id,run_id,snapshot_id,config_digest,build_identity_json,capture_tool,capture_version,
           clock_kind,clock_unit,clock_origin_ns,lossy,loss_notes_json,artifact_digest,bound,span_count,
-          created_at,metric_count,scenario_run_id)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,'ns',?9,?10,?11,?12,?13,?14,?15,?16,?17)",
+          created_at,metric_count,scenario_run_id,artifact_raw_size,artifact_format)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,'ns',?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)",
         rusqlite::params![
             request.project_id,
             request.run_id,
@@ -236,6 +309,8 @@ pub fn import_trace(
             now_unix(),
             metrics.len() as i64,
             verified_scenario_id.as_deref(),
+            artifact_raw_size,
+            RUNTIME_MANIFEST_FORMAT,
         ],
     )?;
     tx.execute(
@@ -248,28 +323,6 @@ pub fn import_trace(
             request.run_id,
         ),
     )?;
-    for span in spans.values() {
-        tx.execute(
-            "INSERT INTO runtime_spans
-             (project_id,run_id,span_id,parent_id,name,kind,start_ns,end_ns,process_id,thread_id,
-              attributes_json,clock_id)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
-            (
-                request.project_id,
-                request.run_id,
-                &span.span_id,
-                &span.parent_id,
-                &span.name,
-                &span.kind,
-                &span.start_ns,
-                &span.end_ns,
-                &span.process_id,
-                &span.thread_id,
-                serde_json::to_string(&span.attributes).unwrap(),
-                &span.clock_id,
-            ),
-        )?;
-    }
     for metric in &metrics {
         tx.execute(
             "INSERT INTO runtime_metrics
@@ -285,45 +338,6 @@ pub fn import_trace(
                 &metric.clock_id,
                 metric_report.resolved.get(&metric.metric_id),
                 serde_json::to_string(&metric.attributes).unwrap(),
-            ),
-        )?;
-        for (seq, sample) in metric.samples.iter().enumerate() {
-            tx.execute(
-                "INSERT INTO runtime_metric_samples
-                 (project_id,run_id,metric_id,seq,start_ns,end_ns,value_json,process_id,thread_id)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-                (
-                    request.project_id,
-                    request.run_id,
-                    &metric.metric_id,
-                    seq as i64,
-                    &sample.start_ns,
-                    &sample.end_ns,
-                    serde_json::to_string(&sample.value).unwrap(),
-                    &sample.process_id,
-                    &sample.thread_id,
-                ),
-            )?;
-        }
-    }
-    for link in &links {
-        let cross_clock = span_clock(&spans, &link.source_span_id)
-            != span_clock(&spans, &link.target_span_id);
-        tx.execute(
-            "INSERT INTO runtime_links
-             (project_id,run_id,link_id,source_span_id,target_span_id,kind,correlation_id,
-              cross_clock,attributes_json)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-            (
-                request.project_id,
-                request.run_id,
-                &link.link_id,
-                &link.source_span_id,
-                &link.target_span_id,
-                &link.kind,
-                &link.correlation_id,
-                if cross_clock { 1 } else { 0 },
-                serde_json::to_string(&link.attributes).unwrap(),
             ),
         )?;
     }
@@ -353,10 +367,13 @@ pub fn import_trace(
                 &spans,
                 &links,
                 &mapping,
+                existing_graph.as_deref(),
             )?;
         }
     }
     tx.commit()?;
+    store.invalidate_graph_cache();
+    let _ = store.checkpoint(true);
     timeline(store, request.project_id, request.run_id, None, None, MAX_TIMELINE)
 }
 
@@ -569,6 +586,7 @@ fn insert_observed_relations(
     spans: &BTreeMap<String, RawSpan>,
     links: &[RawLink],
     mapping: &MappingReport,
+    existing_graph: Option<&crate::store::graph::GraphSnapshot>,
 ) -> Result<()> {
     let mut groups: BTreeMap<(String, String, &'static str), CausalGroup> = BTreeMap::new();
     let mut add = |source_span: &str,
@@ -633,7 +651,9 @@ fn insert_observed_relations(
             .map_err(|err| CoreError::invalid(format!("relation identity: {err}")))?;
         let relation_id = format!(
             "rel.{}",
-            digest.strip_prefix("sha256:").expect("sha256 prefix")
+            digest.strip_prefix("sha256:").ok_or_else(|| {
+                CoreError::Storage("relation digest is not a sha256 digest".to_string())
+            })?
         );
         let mut conditions = vec![
             format!("runtime-run:{}", request.run_id),
@@ -670,16 +690,47 @@ fn insert_observed_relations(
             .map_err(|err| CoreError::invalid(format!("relation is outside the hash domain: {err}")))?;
         // An existing relation with the same identity (for example a static
         // candidate) is never overwritten; observed edges are new rows.
-        let existing: Option<String> = tx
-            .query_row(
-                "SELECT payload_json FROM relations
-                 WHERE project_id=?1 AND snapshot_id=?2 AND relation_id=?3",
-                (request.project_id, snapshot_id, &relation_id),
-                |row| row.get(0),
-            )
-            .ok();
-        if let Some(existing) = existing {
-            if existing == payload_json {
+        let existing_decoded: Option<Value> = if let Some(graph) = existing_graph {
+            graph.relations.get(&relation_id).cloned()
+        } else {
+            let existing: Option<(String, String, String, String, String, String, String)> = tx
+                .query_row(
+                    "SELECT payload_json, config_digest, source_id, target_id, kind, basis, resolution
+                     FROM relations
+                     WHERE project_id=?1 AND snapshot_id=?2 AND relation_id=?3",
+                    (request.project_id, snapshot_id, &relation_id),
+                    |row| {
+                        Ok((
+                            row.get(0)?,
+                            row.get(1)?,
+                            row.get(2)?,
+                            row.get(3)?,
+                            row.get(4)?,
+                            row.get(5)?,
+                            row.get(6)?,
+                        ))
+                    },
+                )
+                .ok();
+            existing
+                .map(|(stored, config, source, target, kind, basis, resolution)| {
+                    crate::store::payload::decode_relation_payload(
+                        request.project_id,
+                        snapshot_id,
+                        &relation_id,
+                        &config,
+                        &source,
+                        &target,
+                        &kind,
+                        &basis,
+                        &resolution,
+                        &stored,
+                    )
+                })
+                .transpose()?
+        };
+        if let Some(decoded) = existing_decoded {
+            if decoded == relation {
                 continue;
             }
             return Err(CoreError::conflict(format!(

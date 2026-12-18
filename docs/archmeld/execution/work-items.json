@@ -286,12 +286,16 @@
       "acceptance_test_ids": [
         "AT015",
         "AT016",
-        "AT073"
+        "AT073",
+        "AT082",
+        "AT083"
       ],
       "requirement_ids": [
         "R015",
         "R016",
-        "R073"
+        "R073",
+        "R082",
+        "R083"
       ],
       "definition_of_done": [
         "代码与契约一致；实际执行列出的验收；保存命令/退出码/artifact",
@@ -371,12 +375,14 @@
       "acceptance_test_ids": [
         "AT019",
         "AT020",
-        "AT080"
+        "AT080",
+        "AT081"
       ],
       "requirement_ids": [
         "R019",
         "R020",
-        "R080"
+        "R080",
+        "R081"
       ],
       "definition_of_done": [
         "代码与契约一致；实际执行列出的验收；保存命令/退出码/artifact",
@@ -964,14 +970,16 @@
         "AT047",
         "AT048",
         "AT049",
-        "AT078"
+        "AT078",
+        "AT085"
       ],
       "requirement_ids": [
         "R046",
         "R047",
         "R048",
         "R049",
-        "R078"
+        "R078",
+        "R085"
       ],
       "definition_of_done": [
         "代码与契约一致；实际执行列出的验收；保存命令/退出码/artifact",
@@ -1271,12 +1279,16 @@
       "acceptance_test_ids": [
         "AT061",
         "AT062",
-        "AT063"
+        "AT063",
+        "AT084",
+        "AT086"
       ],
       "requirement_ids": [
         "R061",
         "R062",
-        "R063"
+        "R063",
+        "R084",
+        "R086"
       ],
       "definition_of_done": [
         "代码与契约一致；实际执行列出的验收；保存命令/退出码/artifact",

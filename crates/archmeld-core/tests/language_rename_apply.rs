@@ -124,7 +124,8 @@ fn run(
     env: &[(String, String)],
     label: &str,
 ) -> (Option<i32>, String, String) {
-    let capture = run_command_capture(&argv, cwd, env, Duration::from_secs(300), None)
+    let env = support::with_dotnet_path_guard(env);
+    let capture = run_command_capture(&argv, cwd, &env, Duration::from_secs(300), None)
         .unwrap_or_else(|error| panic!("{label} failed to start: {error}"));
     (
         capture.exit_code,
@@ -361,7 +362,7 @@ fn baseline_build(kind: &str, root: &Path, label: &str) -> String {
 }
 
 fn csharp_env(root: &Path) -> Vec<(String, String)> {
-    vec![
+    let mut env = vec![
         ("DOTNET_ROOT".into(), format!("{}/dotnet8", tools_root())),
         (
             "NUGET_PACKAGES".into(),
@@ -369,17 +370,15 @@ fn csharp_env(root: &Path) -> Vec<(String, String)> {
         ),
         ("DOTNET_CLI_TELEMETRY_OPTOUT".into(), "1".into()),
         ("DOTNET_NOLOGO".into(), "1".into()),
-        (
-            "DOTNET_CLI_HOME".into(),
-            root.to_string_lossy().into_owned(),
-        ),
         ("HOMEDRIVE".into(), "C:".into()),
         ("HOMEPATH".into(), support::home().expect("HOME or USERPROFILE").to_string_lossy().into_owned()),
         ("ProgramFiles".into(), "<path> Files".into()),
         ("ProgramFiles(x86)".into(), "<path> Files (x86)".into()),
         ("PROCESSOR_ARCHITECTURE".into(), "AMD64".into()),
         ("COMPUTERNAME".into(), "LOCALHOST".into()),
-    ]
+    ];
+    env.extend(support::dotnet_cli_env(root));
+    env
 }
 
 fn go_env() -> Vec<(String, String)> {
@@ -813,6 +812,7 @@ fn seven_groups_apply_semantic_renames_through_the_changeset_gate() {
                         "PATH".into(),
                         format!("{dn};{}", std::env::var("PATH").unwrap_or_default()),
                     ),
+                    support::dotnet_path_guard(),
                 ],
                 initialization_options: None,
             },

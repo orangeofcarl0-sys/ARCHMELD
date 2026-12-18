@@ -118,8 +118,8 @@ fn index_with_protocol(
 }
 
 struct Fixture {
-    _dir: tempfile::TempDir,
     store: Store,
+    _dir: tempfile::TempDir,
     root: std::path::PathBuf,
     snapshot_id: String,
     config_digest: String,
@@ -354,6 +354,25 @@ fn unsupported_scip_protocol_version_is_rejected() {
             .contains("unsupported SCIP protocol version 1"),
         "{error}"
     );
+}
+
+#[test]
+fn overflowing_length_delimited_field_is_rejected() {
+    let doc = Doc {
+        path: "main.py",
+        language: "python",
+        encoding: 1,
+        occurrences: Vec::new(),
+        symbols: Vec::new(),
+    };
+    let mut bytes = index(&[doc], &[]);
+    bytes.extend(key(2, 2));
+    bytes.extend(varint(u64::MAX));
+    let mut f = fixture(&[("main.py", "print('ok')\n")]);
+    let digest = config_digest(&f);
+    let cfg = config(&f.snapshot_id, &digest);
+    let error = import_scip(&mut f.store, &cfg, &f.files, &bytes).unwrap_err();
+    assert!(error.to_string().contains("overflows"), "{error}");
 }
 
 #[test]

@@ -75,8 +75,36 @@ impl Store {
         let batch = validate_batch(self, raw)?;
         self.check_project_and_snapshot(&batch)?;
 
+        let final_batch = batch.header.is_final;
+        let existing_graph = if final_batch {
+            self.graph_snapshot(&batch.header.project_id, &batch.header.snapshot_id)?
+        } else {
+            None
+        };
+        let use_segment = if final_batch {
+            self.snapshot_graph_counts(
+                &batch.header.project_id,
+                &batch.header.snapshot_id,
+            )?
+            .is_none()
+                && !snapshot_has_graph_rows(
+                    self,
+                    &batch.header.project_id,
+                    &batch.header.snapshot_id,
+                )?
+        } else {
+            false
+        };
+        let objects = self.objects.clone();
         let tx = self.conn.transaction()?;
-        let idempotent = apply_batch_transaction(&tx, &batch, fault)?;
+        let idempotent = apply_batch_transaction(
+            &tx,
+            &batch,
+            fault,
+            use_segment,
+            existing_graph.as_deref(),
+            &objects,
+        )?;
         if let Some(outcome) = idempotent {
             tx.commit()?;
             return Ok(outcome);
@@ -94,6 +122,13 @@ impl Store {
             ));
         }
         tx.commit()?;
+        self.invalidate_graph_cache();
+        // Final publish deletes the staging rows it just consumed; close the
+        // producer's own loop instead of relying on a bridge caller.
+        if batch.header.is_final {
+            let _ = self.checkpoint(true);
+            let _ = self.reclaim_free_pages();
+        }
         Ok(ImportOutcome {
             sequence: batch.sequence,
             status: ImportStatus::Applied,
@@ -132,12 +167,22 @@ impl Store {
             Some(_) => {}
         }
         delete_staging(&tx, project_id, snapshot_id, adapter_id, run_id)?;
+        // Incomplete batch rows are the other half of the active-import
+        // signal; deleting them lets snapshot retention proceed after a
+        // failed import instead of pinning the snapshot forever.
+        tx.execute(
+            "DELETE FROM run_batches
+             WHERE project_id=?1 AND snapshot_id=?2 AND adapter_id=?3 AND run_id=?4",
+            (project_id, snapshot_id, adapter_id, run_id),
+        )?;
         tx.execute(
             "UPDATE generations SET status='failed', finished_at=?5
              WHERE project_id=?1 AND snapshot_id=?2 AND adapter_id=?3 AND run_id=?4",
             (project_id, snapshot_id, adapter_id, run_id, now_unix()),
         )?;
         tx.commit()?;
+        let _ = self.checkpoint(true);
+        let _ = self.reclaim_free_pages();
         Ok(())
     }
 
@@ -163,6 +208,16 @@ impl Store {
             let sql = format!("SELECT COUNT(*) FROM {table} WHERE project_id=?1 AND snapshot_id=?2");
             let value: i64 = conn.query_row(&sql, (project, snapshot), |row| row.get(0))?;
             Ok(value.max(0) as u64)
+        }
+        if let Some(base) = self.snapshot_graph_counts(project_id, snapshot_id)? {
+            return Ok(PublishedCounts {
+                entities: base.0.max(0) as u64 + count(&self.conn, "entities", project_id, snapshot_id)?,
+                relations: base.1.max(0) as u64 + count(&self.conn, "relations", project_id, snapshot_id)?,
+                evidence: base.2.max(0) as u64 + count(&self.conn, "evidence", project_id, snapshot_id)?,
+                diagnostics: base.3.max(0) as u64 + count(&self.conn, "diagnostics", project_id, snapshot_id)?,
+                relation_evidence: base.4.max(0) as u64 + count(&self.conn, "relation_evidence", project_id, snapshot_id)?,
+                backend_mappings: base.5.max(0) as u64 + count(&self.conn, "backend_mappings", project_id, snapshot_id)?,
+            });
         }
         Ok(PublishedCounts {
             entities: count(&self.conn, "entities", project_id, snapshot_id)?,
@@ -241,10 +296,39 @@ impl Store {
 
 /// Returns `Some(outcome)` when the exact same batch was already applied and no
 /// further work is needed.
+fn snapshot_has_graph_rows(
+    store: &Store,
+    project_id: &str,
+    snapshot_id: &str,
+) -> Result<bool> {
+    for table in [
+        "entities",
+        "relations",
+        "evidence",
+        "relation_evidence",
+        "backend_mappings",
+        "diagnostics",
+    ] {
+        let sql = format!(
+            "SELECT EXISTS(SELECT 1 FROM {table} WHERE project_id=?1 AND snapshot_id=?2)"
+        );
+        let exists: i64 = store
+            .conn
+            .query_row(&sql, (project_id, snapshot_id), |row| row.get(0))?;
+        if exists != 0 {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 fn apply_batch_transaction(
     tx: &rusqlite::Transaction<'_>,
     batch: &ValidatedBatch,
     _fault: FaultPoint,
+    use_segment: bool,
+    existing_graph: Option<&super::graph::GraphSnapshot>,
+    objects: &std::path::Path,
 ) -> Result<Option<ImportOutcome>> {
     let header = &batch.header;
     let generation = load_generation(tx, header)?;
@@ -362,7 +446,7 @@ fn apply_batch_transaction(
     )?;
 
     if header.is_final {
-        publish_generation(tx, batch)?;
+        publish_generation(tx, batch, use_segment, existing_graph, objects)?;
     }
     Ok(None)
 }
@@ -552,7 +636,13 @@ fn stage_batch(tx: &rusqlite::Transaction<'_>, batch: &ValidatedBatch) -> Result
     Ok(())
 }
 
-fn publish_generation(tx: &rusqlite::Transaction<'_>, batch: &ValidatedBatch) -> Result<()> {
+fn publish_generation(
+    tx: &rusqlite::Transaction<'_>,
+    batch: &ValidatedBatch,
+    use_segment: bool,
+    existing_graph: Option<&super::graph::GraphSnapshot>,
+    objects: &std::path::Path,
+) -> Result<()> {
     let header = &batch.header;
     let scope = (&header.project_id, &header.snapshot_id);
 
@@ -600,6 +690,11 @@ fn publish_generation(tx: &rusqlite::Transaction<'_>, batch: &ValidatedBatch) ->
             known_entities.insert(row?);
         }
     }
+    if let Some(graph) = existing_graph {
+        for entity_id in graph.entities.keys() {
+            known_entities.insert(entity_id.clone());
+        }
+    }
     for (entity_id, _, _) in &staged_entities {
         known_entities.insert(entity_id.clone());
     }
@@ -615,6 +710,14 @@ fn publish_generation(tx: &rusqlite::Transaction<'_>, batch: &ValidatedBatch) ->
         for row in rows {
             let (id, kind) = row?;
             evidence_kinds.insert(id, kind);
+        }
+    }
+    if let Some(graph) = existing_graph {
+        for (evidence_id, evidence) in &graph.evidence {
+            evidence_kinds.insert(
+                evidence_id.clone(),
+                evidence["kind"].as_str().unwrap_or("").to_string(),
+            );
         }
     }
     for (evidence_id, payload_json) in &staged_evidence {
@@ -669,179 +772,7 @@ fn publish_generation(tx: &rusqlite::Transaction<'_>, batch: &ValidatedBatch) ->
         }
     }
 
-    for (entity_id, payload_digest, payload_json) in &staged_entities {
-        let entity: Entity = serde_json::from_str(payload_json)
-            .map_err(|err| CoreError::Storage(format!("staged entity JSON is corrupt: {err}")))?;
-        let existing: Option<String> = tx
-            .query_row(
-                "SELECT payload_json FROM entities WHERE project_id=?1 AND snapshot_id=?2 AND entity_id=?3",
-                (&header.project_id, &header.snapshot_id, entity_id),
-                |row| row.get(0),
-            )
-            .ok();
-        if let Some(existing) = existing {
-            if existing != *payload_json {
-                return Err(CoreError::conflict(format!(
-                    "entity {entity_id} already exists in this snapshot with a different payload"
-                )));
-            }
-            continue;
-        }
-        let _ = payload_digest;
-        tx.execute(
-            "INSERT INTO entities
-             (project_id, snapshot_id, entity_id, config_digest, kind, language, qualified_name,
-              external, adapter_id, run_id, role, payload_json)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
-            (
-                &header.project_id,
-                &header.snapshot_id,
-                entity_id,
-                &header.config_digest,
-                entity_kind_str(entity.kind),
-                &entity.language,
-                &entity.qualified_name,
-                if entity.external { 1 } else { 0 },
-                &header.adapter_id,
-                &header.run_id,
-                entity.role.as_str(),
-                payload_json,
-            ),
-        )?;
-        for backend in &entity.backend_refs {
-            let existing_entity: Option<String> = tx
-                .query_row(
-                    "SELECT entity_id FROM backend_mappings
-                     WHERE project_id=?1 AND snapshot_id=?2 AND adapter_id=?3 AND run_id=?4 AND backend_id=?5",
-                    (
-                        &header.project_id,
-                        &header.snapshot_id,
-                        &backend.adapter_id,
-                        &backend.run_id,
-                        &backend.backend_id,
-                    ),
-                    |row| row.get(0),
-                )
-                .ok();
-            if let Some(existing_entity) = existing_entity {
-                if existing_entity != *entity_id {
-                    return Err(CoreError::conflict(format!(
-                        "backend id {} already maps to {} in this snapshot",
-                        backend.backend_id, existing_entity
-                    )));
-                }
-                continue;
-            }
-            tx.execute(
-                "INSERT INTO backend_mappings
-                 (project_id, snapshot_id, adapter_id, run_id, backend_id, entity_id)
-                 VALUES (?1,?2,?3,?4,?5,?6)",
-                (
-                    &header.project_id,
-                    &header.snapshot_id,
-                    &backend.adapter_id,
-                    &backend.run_id,
-                    &backend.backend_id,
-                    entity_id,
-                ),
-            )?;
-        }
-    }
-
-    for (evidence_id, payload_json) in &staged_evidence {
-        let evidence: Evidence = serde_json::from_str(payload_json)
-            .map_err(|err| CoreError::Storage(format!("staged evidence JSON is corrupt: {err}")))?;
-        let existing: Option<String> = tx
-            .query_row(
-                "SELECT payload_json FROM evidence WHERE project_id=?1 AND snapshot_id=?2 AND evidence_id=?3",
-                (&header.project_id, &header.snapshot_id, evidence_id),
-                |row| row.get(0),
-            )
-            .ok();
-        if let Some(existing) = existing {
-            if existing != *payload_json {
-                return Err(CoreError::conflict(format!(
-                    "evidence {evidence_id} already exists in this snapshot with a different payload"
-                )));
-            }
-            continue;
-        }
-        tx.execute(
-            "INSERT INTO evidence
-             (project_id, snapshot_id, evidence_id, config_digest, kind, producer_name, producer_version,
-              artifact_digest, coverage_json, freshness, payload_json)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
-            (
-                &header.project_id,
-                &header.snapshot_id,
-                evidence_id,
-                &header.config_digest,
-                evidence.kind.as_str(),
-                &evidence.producer.name,
-                &evidence.producer.version,
-                &evidence.artifact_digest,
-                serde_json::to_string(&evidence.coverage).expect("coverage serializes"),
-                freshness_str(evidence.freshness),
-                payload_json,
-            ),
-        )?;
-        tx.execute(
-            "INSERT OR IGNORE INTO artifact_refs (owner_type, owner_id, digest) VALUES ('evidence', ?1, ?2)",
-            (evidence_id, &evidence.artifact_digest),
-        )?;
-    }
-
-    for (relation_id, source_id, target_id, basis, payload_json) in &staged_relations {
-        let relation: Relation = serde_json::from_str(payload_json)
-            .map_err(|err| CoreError::Storage(format!("staged relation JSON is corrupt: {err}")))?;
-        let existing: Option<String> = tx
-            .query_row(
-                "SELECT payload_json FROM relations WHERE project_id=?1 AND snapshot_id=?2 AND relation_id=?3",
-                (&header.project_id, &header.snapshot_id, relation_id),
-                |row| row.get(0),
-            )
-            .ok();
-        if let Some(existing) = existing {
-            if existing != *payload_json {
-                return Err(CoreError::conflict(format!(
-                    "relation {relation_id} already exists in this snapshot with a different payload"
-                )));
-            }
-            continue;
-        }
-        tx.execute(
-            "INSERT INTO relations
-             (project_id, snapshot_id, relation_id, config_digest, source_id, target_id, kind, basis, resolution,
-              call_site_line, producer_resolution, occurrence_count, payload_json)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
-            (
-                &header.project_id,
-                &header.snapshot_id,
-                relation_id,
-                &header.config_digest,
-                source_id,
-                target_id,
-                relation.kind.as_str(),
-                basis,
-                resolution_str(relation.resolution),
-                relation.call_site.as_ref().and_then(|site| site.line),
-                relation
-                    .producer_resolution
-                    .map(|resolution| resolution.as_str()),
-                relation.occurrences as i64,
-                payload_json,
-            ),
-        )?;
-        for evidence_id in &relation.evidence_ids {
-            tx.execute(
-                "INSERT INTO relation_evidence (project_id, snapshot_id, relation_id, evidence_id)
-                 VALUES (?1,?2,?3,?4)",
-                (&header.project_id, &header.snapshot_id, relation_id, evidence_id),
-            )?;
-        }
-    }
-
-    {
+    let diagnostic_values: Vec<Value> = {
         let mut statement = tx.prepare(
             "SELECT sequence, ordinal, code, severity, message, entity_id, path
              FROM staging_diagnostics
@@ -863,15 +794,391 @@ fn publish_generation(tx: &rusqlite::Transaction<'_>, batch: &ValidatedBatch) ->
             },
         )?;
         let diagnostics = rows.collect::<rusqlite::Result<Vec<_>>>()?;
-        drop(statement);
-        for (sequence, ordinal, code, severity, message, entity_id, path) in diagnostics {
+        diagnostics
+            .into_iter()
+            .map(
+                |(sequence, ordinal, code, severity, message, entity_id, path)| {
+                    serde_json::json!({
+                        "project_id": header.project_id,
+                        "snapshot_id": header.snapshot_id,
+                        "adapter_id": header.adapter_id,
+                        "run_id": header.run_id,
+                        "sequence": sequence,
+                        "ordinal": ordinal,
+                        "code": code,
+                        "severity": severity,
+                        "message": message,
+                        "entity_id": entity_id,
+                        "path": path,
+                    })
+                },
+            )
+            .collect()
+    };
+
+    let mut new_mappings: HashMap<(String, String, String), String> = HashMap::new();
+    if use_segment {
+        let segment_entities = staged_entities
+            .iter()
+            .map(|(_, _, payload_json)| {
+                let entity: Entity = serde_json::from_str(payload_json)
+                    .map_err(|err| CoreError::Storage(format!("staged entity JSON is corrupt: {err}")))?;
+                for backend in &entity.backend_refs {
+                    let key = (
+                        backend.adapter_id.clone(),
+                        backend.run_id.clone(),
+                        backend.backend_id.clone(),
+                    );
+                    if let Some(existing) = new_mappings.get(&key) {
+                        if existing != &entity.id {
+                            return Err(CoreError::conflict(format!(
+                                "backend id {} already maps to {} in this snapshot",
+                                backend.backend_id, existing
+                            )));
+                        }
+                    } else {
+                        new_mappings.insert(key, entity.id.clone());
+                    }
+                }
+                serde_json::from_str::<Value>(payload_json)
+                    .map_err(|err| CoreError::Storage(format!("staged entity JSON is corrupt: {err}")))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let segment_evidence = staged_evidence
+            .iter()
+            .map(|(_, payload_json)| {
+                serde_json::from_str::<Value>(payload_json)
+                    .map_err(|err| CoreError::Storage(format!("staged evidence JSON is corrupt: {err}")))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let segment_relations = staged_relations
+            .iter()
+            .map(|(_, _, _, _, payload_json)| {
+                serde_json::from_str::<Value>(payload_json)
+                    .map_err(|err| CoreError::Storage(format!("staged relation JSON is corrupt: {err}")))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        super::graph::write_segment_in_tx(
+            tx,
+            objects,
+            &super::graph::SegmentInput {
+                project_id: &header.project_id,
+                snapshot_id: &header.snapshot_id,
+                config_digest: &header.config_digest,
+                entities: &segment_entities,
+                evidence: &segment_evidence,
+                relations: &segment_relations,
+                diagnostics: &diagnostic_values,
+            },
+        )?;
+    } else {
+        for (entity_id, payload_digest, payload_json) in &staged_entities {
+            let entity: Entity = serde_json::from_str(payload_json)
+                .map_err(|err| CoreError::Storage(format!("staged entity JSON is corrupt: {err}")))?;
+            let expected: Value = serde_json::from_str(payload_json)
+                .map_err(|err| CoreError::Storage(format!("staged entity JSON is corrupt: {err}")))?;
+            let existing_decoded: Option<Value> = if let Some(graph) = existing_graph {
+                graph.entities.get(entity_id).cloned()
+            } else {
+                let existing: Option<(String, String, String, String, String, i64, String)> = tx
+                    .query_row(
+                        "SELECT payload_json, config_digest, kind, language, qualified_name, external, role
+                         FROM entities WHERE project_id=?1 AND snapshot_id=?2 AND entity_id=?3",
+                        (&header.project_id, &header.snapshot_id, entity_id),
+                        |row| {
+                            Ok((
+                                row.get(0)?,
+                                row.get(1)?,
+                                row.get(2)?,
+                                row.get(3)?,
+                                row.get(4)?,
+                                row.get(5)?,
+                                row.get(6)?,
+                            ))
+                        },
+                    )
+                    .ok();
+                existing
+                    .map(|(stored, config, kind, language, qualified_name, external, role)| {
+                        super::payload::decode_entity_payload(
+                            &header.project_id,
+                            &header.snapshot_id,
+                            entity_id,
+                            &config,
+                            &kind,
+                            &language,
+                            &qualified_name,
+                            external,
+                            &role,
+                            &stored,
+                        )
+                    })
+                    .transpose()?
+            };
+            if let Some(decoded) = existing_decoded {
+                if decoded != expected {
+                    return Err(CoreError::conflict(format!(
+                        "entity {entity_id} already exists in this snapshot with a different payload"
+                    )));
+                }
+                continue;
+            }
+            let _ = payload_digest;
+            let compact = super::payload::compact_entity_payload(payload_json)?;
+            tx.execute(
+                "INSERT INTO entities
+                 (project_id, snapshot_id, entity_id, config_digest, kind, language, qualified_name,
+                  external, adapter_id, run_id, role, payload_json)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
+                (
+                    &header.project_id,
+                    &header.snapshot_id,
+                    entity_id,
+                    &header.config_digest,
+                    entity_kind_str(entity.kind),
+                    &entity.language,
+                    &entity.qualified_name,
+                    if entity.external { 1 } else { 0 },
+                    &header.adapter_id,
+                    &header.run_id,
+                    entity.role.as_str(),
+                    &compact,
+                ),
+            )?;
+            for backend in &entity.backend_refs {
+                let key = (
+                    backend.adapter_id.clone(),
+                    backend.run_id.clone(),
+                    backend.backend_id.clone(),
+                );
+                let existing_entity: Option<String> = if let Some(graph) = existing_graph {
+                    graph.backend_mappings.get(&key).cloned()
+                } else {
+                    tx.query_row(
+                        "SELECT entity_id FROM backend_mappings
+                         WHERE project_id=?1 AND snapshot_id=?2 AND adapter_id=?3 AND run_id=?4 AND backend_id=?5",
+                        (
+                            &header.project_id,
+                            &header.snapshot_id,
+                            &backend.adapter_id,
+                            &backend.run_id,
+                            &backend.backend_id,
+                        ),
+                        |row| row.get(0),
+                    )
+                    .ok()
+                };
+                if let Some(existing_entity) = existing_entity {
+                    if existing_entity != *entity_id {
+                        return Err(CoreError::conflict(format!(
+                            "backend id {} already maps to {} in this snapshot",
+                            backend.backend_id, existing_entity
+                        )));
+                    }
+                    continue;
+                }
+                if let Some(existing_entity) = new_mappings.get(&key) {
+                    if existing_entity != entity_id {
+                        return Err(CoreError::conflict(format!(
+                            "backend id {} already maps to {} in this snapshot",
+                            backend.backend_id, existing_entity
+                        )));
+                    }
+                    continue;
+                }
+                new_mappings.insert(key, entity_id.clone());
+                tx.execute(
+                    "INSERT INTO backend_mappings
+                     (project_id, snapshot_id, adapter_id, run_id, backend_id, entity_id)
+                     VALUES (?1,?2,?3,?4,?5,?6)",
+                    (
+                        &header.project_id,
+                        &header.snapshot_id,
+                        &backend.adapter_id,
+                        &backend.run_id,
+                        &backend.backend_id,
+                        entity_id,
+                    ),
+                )?;
+            }
+        }
+
+        for (evidence_id, payload_json) in &staged_evidence {
+            let evidence: Evidence = serde_json::from_str(payload_json)
+                .map_err(|err| CoreError::Storage(format!("staged evidence JSON is corrupt: {err}")))?;
+            let expected: Value = serde_json::from_str(payload_json)
+                .map_err(|err| CoreError::Storage(format!("staged evidence JSON is corrupt: {err}")))?;
+            let existing_decoded: Option<Value> = if let Some(graph) = existing_graph {
+                graph.evidence.get(evidence_id).cloned()
+            } else {
+                let existing: Option<(String, String, String, String, String, String)> = tx
+                    .query_row(
+                        "SELECT payload_json, config_digest, kind, artifact_digest, coverage_json, freshness
+                         FROM evidence WHERE project_id=?1 AND snapshot_id=?2 AND evidence_id=?3",
+                        (&header.project_id, &header.snapshot_id, evidence_id),
+                        |row| {
+                            Ok((
+                                row.get(0)?,
+                                row.get(1)?,
+                                row.get(2)?,
+                                row.get(3)?,
+                                row.get(4)?,
+                                row.get(5)?,
+                            ))
+                        },
+                    )
+                    .ok();
+                existing
+                    .map(|(stored, config, kind, artifact, coverage, freshness)| {
+                        super::payload::decode_evidence_payload(
+                            &header.project_id,
+                            &header.snapshot_id,
+                            evidence_id,
+                            &config,
+                            &kind,
+                            &artifact,
+                            &coverage,
+                            &freshness,
+                            &stored,
+                        )
+                    })
+                    .transpose()?
+            };
+            if let Some(decoded) = existing_decoded {
+                if decoded != expected {
+                    return Err(CoreError::conflict(format!(
+                        "evidence {evidence_id} already exists in this snapshot with a different payload"
+                    )));
+                }
+                continue;
+            }
+            let compact = super::payload::compact_evidence_payload(payload_json)?;
+            tx.execute(
+                "INSERT INTO evidence
+                 (project_id, snapshot_id, evidence_id, config_digest, kind, producer_name, producer_version,
+                  artifact_digest, coverage_json, freshness, payload_json)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+                (
+                    &header.project_id,
+                    &header.snapshot_id,
+                    evidence_id,
+                    &header.config_digest,
+                    evidence.kind.as_str(),
+                    &evidence.producer.name,
+                    &evidence.producer.version,
+                    &evidence.artifact_digest,
+                    serde_json::to_string(&evidence.coverage).expect("coverage serializes"),
+                    freshness_str(evidence.freshness),
+                    &compact,
+                ),
+            )?;
+            tx.execute(
+                "INSERT OR IGNORE INTO artifact_refs (owner_type, owner_id, digest) VALUES ('evidence', ?1, ?2)",
+                (evidence_id, &evidence.artifact_digest),
+            )?;
+        }
+
+        for (relation_id, source_id, target_id, basis, payload_json) in &staged_relations {
+            let relation: Relation = serde_json::from_str(payload_json)
+                .map_err(|err| CoreError::Storage(format!("staged relation JSON is corrupt: {err}")))?;
+            let expected: Value = serde_json::from_str(payload_json)
+                .map_err(|err| CoreError::Storage(format!("staged relation JSON is corrupt: {err}")))?;
+            let existing_decoded: Option<Value> = if let Some(graph) = existing_graph {
+                graph.relations.get(relation_id).cloned()
+            } else {
+                let existing: Option<(String, String, String, String, String, String, String)> = tx
+                    .query_row(
+                        "SELECT payload_json, config_digest, source_id, target_id, kind, basis, resolution
+                         FROM relations WHERE project_id=?1 AND snapshot_id=?2 AND relation_id=?3",
+                        (&header.project_id, &header.snapshot_id, relation_id),
+                        |row| {
+                            Ok((
+                                row.get(0)?,
+                                row.get(1)?,
+                                row.get(2)?,
+                                row.get(3)?,
+                                row.get(4)?,
+                                row.get(5)?,
+                                row.get(6)?,
+                            ))
+                        },
+                    )
+                    .ok();
+                existing
+                    .map(|(stored, config, existing_source, existing_target, kind, basis, resolution)| {
+                        super::payload::decode_relation_payload(
+                            &header.project_id,
+                            &header.snapshot_id,
+                            relation_id,
+                            &config,
+                            &existing_source,
+                            &existing_target,
+                            &kind,
+                            &basis,
+                            &resolution,
+                            &stored,
+                        )
+                    })
+                    .transpose()?
+            };
+            if let Some(decoded) = existing_decoded {
+                if decoded != expected {
+                    return Err(CoreError::conflict(format!(
+                        "relation {relation_id} already exists in this snapshot with a different payload"
+                    )));
+                }
+                continue;
+            }
+            let compact = super::payload::compact_relation_payload(payload_json)?;
+            tx.execute(
+                "INSERT INTO relations
+                 (project_id, snapshot_id, relation_id, config_digest, source_id, target_id, kind, basis, resolution,
+                  call_site_line, producer_resolution, occurrence_count, payload_json)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
+                (
+                    &header.project_id,
+                    &header.snapshot_id,
+                    relation_id,
+                    &header.config_digest,
+                    source_id,
+                    target_id,
+                    relation.kind.as_str(),
+                    basis,
+                    resolution_str(relation.resolution),
+                    relation.call_site.as_ref().and_then(|site| site.line),
+                    relation
+                        .producer_resolution
+                        .map(|resolution| resolution.as_str()),
+                    relation.occurrences as i64,
+                    &compact,
+                ),
+            )?;
+            for evidence_id in &relation.evidence_ids {
+                tx.execute(
+                    "INSERT INTO relation_evidence (project_id, snapshot_id, relation_id, evidence_id)
+                     VALUES (?1,?2,?3,?4)",
+                    (&header.project_id, &header.snapshot_id, relation_id, evidence_id),
+                )?;
+            }
+        }
+
+        for diagnostic in &diagnostic_values {
             tx.execute(
                 "INSERT INTO diagnostics
                  (project_id, snapshot_id, adapter_id, run_id, sequence, ordinal, code, severity, message, entity_id, path)
                  VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
                 (
-                    &header.project_id, &header.snapshot_id, &header.adapter_id, &header.run_id,
-                    sequence, ordinal, code, severity, message, entity_id, path,
+                    &header.project_id,
+                    &header.snapshot_id,
+                    &header.adapter_id,
+                    &header.run_id,
+                    diagnostic["sequence"].as_i64().unwrap_or(0),
+                    diagnostic["ordinal"].as_i64().unwrap_or(0),
+                    diagnostic["code"].as_str().unwrap_or(""),
+                    diagnostic["severity"].as_str().unwrap_or("info"),
+                    diagnostic["message"].as_str().unwrap_or(""),
+                    diagnostic["entity_id"].as_str(),
+                    diagnostic["path"].as_str(),
                 ),
             )?;
         }

@@ -98,7 +98,7 @@ def overrides(binary: Path, env: dict[str, str]) -> dict[str, str]:
         "CC_x86_64_pc_windows_gnu": cc,
         "CXX_x86_64_pc_windows_gnu": cxx,
         "SCCACHE_DIR": str(cache_dir),
-        "SCCACHE_CACHE_SIZE": env.get("ARCHMELD_SCCACHE_CACHE_SIZE", "10G"),
+        "SCCACHE_CACHE_SIZE": env.get("ARCHMELD_SCCACHE_CACHE_SIZE", "2G"),
     }
 
 
@@ -118,12 +118,14 @@ def resolve(mode: str = "auto", env: dict[str, str] | None = None) -> dict:
             "version": None,
             "reason": "sccache not installed",
         }
+    cache_env = overrides(binary, env)
     return {
         "enabled": True,
-        "env": overrides(binary, env),
+        "env": cache_env,
         "binary": str(binary),
         "version": version_text(binary, env),
         "cache_dir": str(tools_root(env) / "sccache" / "cache"),
+        "cache_size": cache_env.get("SCCACHE_CACHE_SIZE"),
     }
 
 

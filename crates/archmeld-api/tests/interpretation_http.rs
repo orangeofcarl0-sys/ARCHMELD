@@ -327,6 +327,11 @@ fn claims_architectures_and_capabilities_are_real_http_routes() {
     assert_eq!(status, 200, "{body}");
     assert_eq!(body["model"]["state"], "unconfigured");
     assert_eq!(body["manual_modeling"]["state"], "available");
+    assert_eq!(
+        body["surface"]["name"],
+        "model_and_adapter_capabilities"
+    );
+    assert_eq!(body["surface"]["mcp_counterpart"], "archmeld_capabilities");
 
     let mut contract = json!({
         "schema_version": "1.0",

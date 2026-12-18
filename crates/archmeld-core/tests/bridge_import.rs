@@ -445,6 +445,22 @@ fn call_sites_and_producer_resolution_are_preserved_not_promoted() {
     );
     let evidence = store.evidence_payloads(PROJECT, &snapshot_id).unwrap();
     assert_eq!(evidence.len(), 1);
+    let artifact_digest = evidence[0]["artifact_digest"].as_str().unwrap();
+    let manifest_bytes = store.read_blob_bytes(artifact_digest).unwrap().unwrap();
+    assert!(
+        manifest_bytes.starts_with(&[0x1f, 0x8b]),
+        "export proof manifest must be stored compressed"
+    );
+    assert_ne!(
+        manifest_bytes, text.as_bytes(),
+        "export proof must not store the full NDJSON as one blob"
+    );
+    let restored = store.resolve_export_proof(artifact_digest).unwrap();
+    assert_eq!(
+        restored,
+        text.as_bytes(),
+        "export proof manifest must round-trip exactly"
+    );
     assert_eq!(evidence[0]["coverage"]["state"], "partial", "{evidence:?}");
     assert!(
         evidence[0]["coverage"]["limitations"]
@@ -473,4 +489,126 @@ fn call_sites_and_producer_resolution_are_preserved_not_promoted() {
             .any(|condition| condition == "codegraph-resolved-by:cross_file_resolution"));
         assert_ne!(relation["resolution"], "resolved");
     }
+}
+
+#[test]
+fn graph_segments_share_unchanged_chunks_across_snapshots() {
+    use std::io::Read;
+    let (dir, mut store, first_snapshot, config_digest, root, files) = fixture();
+    let text = export(
+        &root,
+        vec![
+            node(&root, 5, "CodeFile", "src/app.py", "app.py", None),
+            node(&root, 9, "Function", "src/app.py", "main", Some((1, 2))),
+            node(&root, 12, "Function", "src/util.py", "helper", Some((1, 2))),
+        ],
+        vec![json!({
+            "type": "edge", "id": 3, "source": 9, "target": 12,
+            "edge_type": "Calls", "properties": {"line": 2}
+        })],
+    );
+    let config = BridgeConfig {
+        project_id: PROJECT,
+        snapshot_id: &first_snapshot,
+        config_digest: &config_digest,
+        run_id: "run.segment.one",
+        workspace_root: Some(&root),
+        max_entities_per_batch: 500,
+        max_relations_per_batch: 2000,
+    };
+    import_codegraph_export(&mut store, &config, &files, &text).unwrap();
+
+    // A second snapshot with an unrelated added file keeps the indexed files
+    // and exported graph identical, while using a different run id.
+    fs::write(root.join("src/extra.py"), "EXTRA = 1\n").unwrap();
+    let second = capture_snapshot(
+        &mut store,
+        PROJECT,
+        &root,
+        &SnapshotInputs {
+            build_config: json!({"variant": "test"}),
+            environment: json!({"os": "test"}),
+        },
+        &SnapshotOptions {
+            include_untracked: true,
+            ..SnapshotOptions::default()
+        },
+    )
+    .unwrap();
+    let second_config = second.snapshot["config_digest"].as_str().unwrap().to_string();
+    let config = BridgeConfig {
+        project_id: PROJECT,
+        snapshot_id: &second.snapshot_id,
+        config_digest: &second_config,
+        run_id: "run.segment.two",
+        workspace_root: Some(&root),
+        max_entities_per_batch: 500,
+        max_relations_per_batch: 2000,
+    };
+    import_codegraph_export(&mut store, &config, &second.files, &text).unwrap();
+
+    let state = dir.path().join("state");
+    let conn = rusqlite::Connection::open(state.join("state.sqlite3")).unwrap();
+    for snapshot in [&first_snapshot, &second.snapshot_id] {
+        let graph_rows: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM snapshot_graphs WHERE project_id=?1 AND snapshot_id=?2",
+                (PROJECT, snapshot),
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(graph_rows, 1);
+        let entity_rows: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM entities WHERE project_id=?1 AND snapshot_id=?2",
+                (PROJECT, snapshot),
+                |row| row.get(0),
+            )
+            .unwrap();
+        let relation_rows: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM relations WHERE project_id=?1 AND snapshot_id=?2",
+                (PROJECT, snapshot),
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(entity_rows, 0, "base graph must not be copied into rows");
+        assert_eq!(relation_rows, 0, "base graph must not be copied into rows");
+    }
+    let manifest_digest = |snapshot: &str| -> String {
+        conn.query_row(
+            "SELECT manifest_digest FROM snapshot_graphs WHERE project_id=?1 AND snapshot_id=?2",
+            (PROJECT, snapshot),
+            |row| row.get(0),
+        )
+        .unwrap()
+    };
+    let read_chunks = |snapshot: &str| -> Vec<String> {
+        let manifest_digest = manifest_digest(snapshot);
+        let hex = manifest_digest.strip_prefix("sha256:").unwrap();
+        let bytes = fs::read(state.join("objects/sha256").join(&hex[..2]).join(&hex[2..])).unwrap();
+        let mut decoder = flate2::read::GzDecoder::new(&bytes[..]);
+        let mut text = String::new();
+        decoder.read_to_string(&mut text).unwrap();
+        let manifest: Value = serde_json::from_str(&text).unwrap();
+        manifest["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .chain(manifest["relations"].as_array().unwrap().iter())
+            .map(|entry| entry["digest"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let first_chunks = read_chunks(&first_snapshot);
+    let second_chunks = read_chunks(&second.snapshot_id);
+    assert!(!first_chunks.is_empty());
+    assert_eq!(
+        first_chunks, second_chunks,
+        "unchanged normalized graph chunks must reuse the same content digests"
+    );
+    let counts = store.published_counts(PROJECT, &second.snapshot_id).unwrap();
+    assert_eq!(counts.entities, 3);
+    assert_eq!(counts.relations, 1);
+    assert_eq!(counts.evidence, 1);
+    assert!(store.integrity_check().unwrap().is_empty());
 }

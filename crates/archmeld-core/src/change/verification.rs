@@ -17,13 +17,14 @@ use crate::hash;
 use crate::interpret::get_architecture;
 use crate::plan::get_contract;
 use crate::predicate;
-use crate::scenario::run_command_capture;
+use crate::scenario::{run_command_capture, CommandCapture};
 use crate::store::{validate, Store};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 const MAX_CHECKS: usize = 200;
@@ -124,7 +125,87 @@ struct ReportCounts {
 
 /// Run the frozen contract for an applied ChangeSet against its resulting
 /// snapshot. This never applies, reverts or edits source.
+pub struct VerificationRun {
+    request: VerifyRequest,
+    changeset: Value,
+    contract: Value,
+    checks: Vec<ContractCheck>,
+    root: PathBuf,
+    snapshot_id: String,
+    verification_id: String,
+    before_drift: Vec<Value>,
+    verifying: Value,
+    request_digest: String,
+    outcomes: Vec<(ContractCheck, CheckOutcome)>,
+}
+
+pub enum VerificationStart {
+    Completed(Value),
+    Ready(VerificationRun),
+}
+
+pub struct VerificationCheckHandle {
+    check: ContractCheck,
+    preparation: CheckPreparation,
+}
+
+enum CheckPreparation {
+    Outcome(CheckOutcome),
+    Command(PreparedCommandCheck),
+}
+
+struct PreparedCommandCheck {
+    exec_argv: Vec<String>,
+    env: Vec<(String, String)>,
+    timeout_ms: u64,
+    sandbox: SandboxRun,
+    command_json: Option<String>,
+    grant_id: String,
+    grant_reason: String,
+    snapshot_id: String,
+}
+
+pub struct ExecutedVerificationCheck {
+    handle: VerificationCheckHandle,
+    capture: Option<std::result::Result<CommandCapture, CoreError>>,
+}
+
+/// Run the frozen contract for an applied ChangeSet against its resulting
+/// snapshot. This never applies, reverts or edits source.
 pub fn verify_changeset(store: &mut Store, raw: &Value) -> Result<Value> {
+    verify_changeset_with_cancel(store, raw, None)
+}
+
+/// Same as [`verify_changeset`] with cooperative cancellation between checks
+/// and while a check command is running.
+pub fn verify_changeset_with_cancel(
+    store: &mut Store,
+    raw: &Value,
+    cancel: Option<&AtomicBool>,
+) -> Result<Value> {
+    match verify_changeset_prepare(store, raw)? {
+        VerificationStart::Completed(result) => Ok(result),
+        VerificationStart::Ready(mut run) => {
+            if run.should_run_checks() {
+                for index in 0..run.check_count() {
+                    if cancel.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+                        run.record_cancelled_check(index, "grant revoked or cancel requested");
+                        continue;
+                    }
+                    let handle = run.prepare_check(store, index)?;
+                    let executed = execute_verification_check(handle, cancel);
+                    run.record_executed_check(store, executed)?;
+                }
+            }
+            run.finish(store)
+        }
+    }
+}
+
+/// Start a verification run up to the point where checks can execute. The
+/// returned session holds no Store borrow, so HTTP handlers can release the
+/// ledger lock while a check process runs and still let revoke requests land.
+pub fn verify_changeset_prepare(store: &mut Store, raw: &Value) -> Result<VerificationStart> {
     let request: VerifyRequest = serde_json::from_value(raw.clone())
         .map_err(|err| CoreError::invalid(format!("verification request: {err}")))?;
     validate::require_id("project_id", &request.project_id)?;
@@ -153,6 +234,7 @@ pub fn verify_changeset(store: &mut Store, raw: &Value) -> Result<Value> {
             ));
         }
         return serde_json::from_str(&result)
+            .map(|result| VerificationStart::Completed(result))
             .map_err(|err| CoreError::Storage(format!("stored verification corrupt: {err}")));
     }
     let (revision, changeset) =
@@ -227,26 +309,20 @@ pub fn verify_changeset(store: &mut Store, raw: &Value) -> Result<Value> {
     let environment_json = hash::canonical_json(&environment)
         .map_err(|err| CoreError::invalid(format!("environment: {err}")))?;
     let started_at = crate::store::now_unix();
-    store.conn.execute(
-        "INSERT INTO verification_runs
-         (project_id,verification_id,changeset_id,changeset_revision,snapshot_id,
-          base_snapshot_id,contract_id,contract_digest,toolchain_digest,environment_json,
-          state,verdict_json,started_at,finished_at,created_at)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'running','{}',?11,NULL,?11)",
-        (
-            &request.project_id,
-            &verification_id,
-            &request.changeset_id,
-            revision,
-            &resulting_snapshot,
-            changeset["base_snapshot_id"].as_str().unwrap_or(""),
-            contract_id,
-            changeset["contract_digest"].as_str().unwrap_or(""),
-            &toolchain_digest,
-            &environment_json,
-            started_at,
-        ),
-    )?;
+    store.start_verification_run(&crate::store::VerificationRunStart {
+        project_id: &request.project_id,
+        verification_id: &verification_id,
+        changeset_id: &request.changeset_id,
+        changeset_revision: revision,
+        snapshot_id: &resulting_snapshot,
+        base_snapshot_id: changeset["base_snapshot_id"].as_str().unwrap_or(""),
+        contract_id,
+        contract_digest: changeset["contract_digest"].as_str().unwrap_or(""),
+        toolchain_digest: &toolchain_digest,
+        environment_json: &environment_json,
+        started_at,
+        grant_id: &request.execution_grant.grant_id,
+    })?;
     let verifying = append_state(
         store,
         changeset.clone(),
@@ -257,126 +333,245 @@ pub fn verify_changeset(store: &mut Store, raw: &Value) -> Result<Value> {
             "verification_snapshot_id": resulting_snapshot,
         }),
     )?;
-
     // A staged or pre-apply result can never be reused: the applied bytes must
     // still equal the resulting snapshot before any check runs.
     let before_drift = snapshot_drift(store, &request.project_id, &resulting_snapshot, &root)?;
-    let mut outcomes: Vec<(ContractCheck, CheckOutcome)> = Vec::new();
-    if before_drift.is_empty() {
-        for check in &checks {
-            let outcome = run_check(
-                store,
-                &request,
-                &changeset,
-                &verification_id,
-                check,
-                &root,
-                &resulting_snapshot,
-            );
-            outcomes.push((check.clone(), outcome));
-        }
+    Ok(VerificationStart::Ready(VerificationRun {
+        request,
+        changeset,
+        contract,
+        checks,
+        root,
+        snapshot_id: resulting_snapshot,
+        verification_id,
+        before_drift,
+        verifying,
+        request_digest,
+        outcomes: Vec::new(),
+    }))
+}
+
+impl VerificationRun {
+    pub fn verification_id(&self) -> &str {
+        &self.verification_id
     }
-    let after_drift = snapshot_drift(store, &request.project_id, &resulting_snapshot, &root)?;
-    let drift = if before_drift.is_empty() {
-        after_drift
-    } else {
-        before_drift
-    };
-    let verdict = evaluate(
-        &changeset,
-        &contract,
-        &checks,
-        &outcomes,
-        &drift,
-        &resulting_snapshot,
-        &toolchain_digest,
-    );
-    let finished_at = crate::store::now_unix();
-    let verdict_json = serde_json::to_string(&verdict)
-        .map_err(|err| CoreError::Storage(format!("verdict encode: {err}")))?;
-    let tx = store.conn.transaction()?;
-    tx.execute(
-        "UPDATE verification_runs SET state=?1, verdict_json=?2, finished_at=?3
-         WHERE project_id=?4 AND verification_id=?5",
-        (
-            verdict["state"].as_str().unwrap_or("failed"),
-            &verdict_json,
-            finished_at,
-            &request.project_id,
-            &verification_id,
-        ),
-    )?;
-    for (check, outcome) in &outcomes {
+
+    pub fn check_count(&self) -> usize {
+        self.checks.len()
+    }
+
+    pub fn should_run_checks(&self) -> bool {
+        self.before_drift.is_empty()
+    }
+
+    pub fn prepare_check(
+        &self,
+        store: &mut Store,
+        index: usize,
+    ) -> Result<VerificationCheckHandle> {
+        let check = self
+            .checks
+            .get(index)
+            .cloned()
+            .ok_or_else(|| CoreError::invalid(format!("verification check index {index} out of range")))?;
+        let preparation = if let Some(command) = &check.command {
+            prepare_command_check(
+                store,
+                &self.request,
+                &self.verification_id,
+                &check,
+                command,
+                &self.root,
+                &self.snapshot_id,
+            )
+        } else if check.checker_id.is_some() {
+            CheckPreparation::Outcome(run_checker_check(
+                store,
+                &self.request,
+                &check,
+                &self.root,
+                &self.snapshot_id,
+            ))
+        } else {
+            CheckPreparation::Outcome(CheckOutcome {
+                state: "not_run".to_string(),
+                exit_code: None,
+                timed_out: false,
+                stdout_digest: None,
+                stderr_digest: None,
+                started_ms: None,
+                finished_ms: None,
+                artifacts: vec![],
+                detail: json!({"reason": "the check declares neither a command nor a checker"}),
+                command_json: None,
+            })
+        };
+        Ok(VerificationCheckHandle {
+            check,
+            preparation,
+        })
+    }
+
+    pub fn record_cancelled_check(&mut self, index: usize, reason: &str) {
+        let Some(check) = self.checks.get(index).cloned() else {
+            return;
+        };
+        let outcome = CheckOutcome {
+            state: "cancelled".to_string(),
+            exit_code: None,
+            timed_out: false,
+            stdout_digest: None,
+            stderr_digest: None,
+            started_ms: None,
+            finished_ms: None,
+            artifacts: vec![],
+            detail: json!({
+                "reason": reason,
+                "grant_id": self.request.execution_grant.grant_id,
+            }),
+            command_json: None,
+        };
+        self.outcomes.push((check, outcome));
+    }
+
+    pub fn record_executed_check(
+        &mut self,
+        store: &mut Store,
+        executed: ExecutedVerificationCheck,
+    ) -> Result<()> {
+        let ExecutedVerificationCheck { handle, capture } = executed;
+        let outcome = match handle.preparation {
+            CheckPreparation::Outcome(outcome) => outcome,
+            CheckPreparation::Command(prepared) => finish_command_check(
+                store,
+                &handle.check,
+                prepared,
+                capture.unwrap_or_else(|| {
+                    Err(CoreError::Storage(
+                        "verification command capture is missing".to_string(),
+                    ))
+                }),
+            ),
+        };
+        self.outcomes.push((handle.check, outcome));
+        Ok(())
+    }
+
+    pub fn finish(self, store: &mut Store) -> Result<Value> {
+        let VerificationRun {
+            request,
+            changeset,
+            contract,
+            checks,
+            snapshot_id,
+            verification_id,
+            before_drift,
+            verifying,
+            request_digest,
+            outcomes,
+            root,
+        } = self;
+        let after_drift = snapshot_drift(store, &request.project_id, &snapshot_id, &root)?;
+        let drift = if before_drift.is_empty() {
+            after_drift
+        } else {
+            before_drift
+        };
+        let toolchain_digest = changeset["toolchain_digest"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        let verdict = evaluate(
+            &changeset,
+            &contract,
+            &checks,
+            &outcomes,
+            &drift,
+            &snapshot_id,
+            &toolchain_digest,
+        );
+        let finished_at = crate::store::now_unix();
+        let verdict_json = serde_json::to_string(&verdict)
+            .map_err(|err| CoreError::Storage(format!("verdict encode: {err}")))?;
+        let tx = store.conn.transaction()?;
         tx.execute(
-            "INSERT INTO check_results
-             (project_id,verification_id,check_id,kind,required,state,command_json,exit_code,
-              timed_out,stdout_digest,stderr_digest,started_ms,finished_ms,artifacts_json,detail_json)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)",
+            "UPDATE verification_runs SET state=?1, verdict_json=?2, finished_at=?3
+             WHERE project_id=?4 AND verification_id=?5",
             (
+                verdict["state"].as_str().unwrap_or("failed"),
+                &verdict_json,
+                finished_at,
                 &request.project_id,
                 &verification_id,
-                &check.id,
-                &check.kind,
-                if check.required { 1 } else { 0 },
-                &outcome.state,
-                outcome.command_json.as_deref(),
-                outcome.exit_code,
-                if outcome.timed_out { 1 } else { 0 },
-                outcome.stdout_digest.as_deref(),
-                outcome.stderr_digest.as_deref(),
-                outcome.started_ms,
-                outcome.finished_ms,
-                hash::canonical_json(&json!(outcome.artifacts))
-                    .map_err(|err| CoreError::invalid(format!("check artifacts: {err}")))?,
-                hash::canonical_json(&outcome.detail)
-                    .map_err(|err| CoreError::invalid(format!("check detail: {err}")))?,
             ),
         )?;
-    }
-    append_event(
-        &tx,
-        &request.project_id,
-        None,
-        Some(&resulting_snapshot),
-        "verification.completed",
-        json!({
-            "verification_id": verification_id,
-            "verdict": verdict["state"],
-            "acceptance": verdict["acceptance"],
-            "snapshot_id": resulting_snapshot,
-            "required_not_passed": verdict["required_not_passed"],
-        }),
-    )?;
-    tx.commit()?;
-
-    if verdict["acceptance"] != true {
-        append_state(
-            store,
-            verifying,
-            "failed",
+        for (check, outcome) in &outcomes {
+            tx.execute(
+                "INSERT INTO check_results
+                 (project_id,verification_id,check_id,kind,required,state,command_json,exit_code,
+                  timed_out,stdout_digest,stderr_digest,started_ms,finished_ms,artifacts_json,detail_json)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)",
+                (
+                    &request.project_id,
+                    &verification_id,
+                    &check.id,
+                    &check.kind,
+                    if check.required { 1 } else { 0 },
+                    &outcome.state,
+                    outcome.command_json.as_deref(),
+                    outcome.exit_code,
+                    if outcome.timed_out { 1 } else { 0 },
+                    outcome.stdout_digest.as_deref(),
+                    outcome.stderr_digest.as_deref(),
+                    outcome.started_ms,
+                    outcome.finished_ms,
+                    hash::canonical_json(&json!(outcome.artifacts))
+                        .map_err(|err| CoreError::invalid(format!("check artifacts: {err}")))?,
+                    hash::canonical_json(&outcome.detail)
+                        .map_err(|err| CoreError::invalid(format!("check detail: {err}")))?,
+                ),
+            )?;
+        }
+        append_event(
+            &tx,
+            &request.project_id,
+            None,
+            Some(&snapshot_id),
+            "verification.completed",
             json!({
-                "error": "verification_failed: required checks are not all passed",
                 "verification_id": verification_id,
-                "verdict_state": verdict["state"],
+                "verdict": verdict["state"],
+                "acceptance": verdict["acceptance"],
+                "snapshot_id": snapshot_id,
+                "required_not_passed": verdict["required_not_passed"],
             }),
         )?;
-    }
-    let result = verification_payload(store, &request.project_id, &verification_id)?;
-    let result_json = serde_json::to_string(&result)
-        .map_err(|err| CoreError::Storage(format!("verification encode: {err}")))?;
-    store.conn.execute(
-        "INSERT INTO idempotency
-         (project_id,operation,idempotency_key,request_digest,status_code,result_json,created_at)
-         VALUES (?1,'verifyChangeSet',?2,?3,200,?4,?5)",
-        (
+        tx.commit()?;
+        if verdict["acceptance"] != true {
+            append_state(
+                store,
+                verifying,
+                "failed",
+                json!({
+                    "error": "verification_failed: required checks are not all passed",
+                    "verification_id": verification_id,
+                    "verdict_state": verdict["state"],
+                }),
+            )?;
+        }
+        let result = verification_payload(store, &request.project_id, &verification_id)?;
+        let result_json = serde_json::to_string(&result)
+            .map_err(|err| CoreError::Storage(format!("verification encode: {err}")))?;
+        store.idempotency_put_raw(
             &request.project_id,
+            "verifyChangeSet",
             &request.idempotency_key,
             &request_digest,
+            200,
             &result_json,
-            crate::store::now_unix(),
-        ),
-    )?;
-    Ok(result)
+        )?;
+        Ok(result)
+    }
 }
 
 pub fn get_verification(store: &Store, project_id: &str, verification_id: &str) -> Result<Value> {
@@ -518,60 +713,19 @@ pub fn accept_changeset(store: &mut Store, raw: &Value) -> Result<Value> {
         crate::changeset::get_changeset(store, &request.project_id, &request.changeset_id)?;
     let result_json = serde_json::to_string(&result)
         .map_err(|err| CoreError::Storage(format!("acceptance encode: {err}")))?;
-    store.conn.execute(
-        "INSERT INTO idempotency
-         (project_id,operation,idempotency_key,request_digest,status_code,result_json,created_at)
-         VALUES (?1,'acceptChangeSet',?2,?3,200,?4,?5)",
-        (
-            &request.project_id,
-            &request.idempotency_key,
-            &request_digest,
-            &result_json,
-            crate::store::now_unix(),
-        ),
+    store.idempotency_put_raw(
+        &request.project_id,
+        "acceptChangeSet",
+        &request.idempotency_key,
+        &request_digest,
+        200,
+        &result_json,
     )?;
     let _ = accepted;
     Ok(result)
 }
 
-fn run_check(
-    store: &mut Store,
-    request: &VerifyRequest,
-    _changeset: &Value,
-    verification_id: &str,
-    check: &ContractCheck,
-    root: &Path,
-    snapshot_id: &str,
-) -> CheckOutcome {
-    if let Some(command) = &check.command {
-        return run_command_check(
-            store,
-            request,
-            verification_id,
-            check,
-            command,
-            root,
-            snapshot_id,
-        );
-    }
-    if check.checker_id.is_some() {
-        return run_checker_check(store, request, check, root, snapshot_id);
-    }
-    CheckOutcome {
-        state: "not_run".to_string(),
-        exit_code: None,
-        timed_out: false,
-        stdout_digest: None,
-        stderr_digest: None,
-        started_ms: None,
-        finished_ms: None,
-        artifacts: vec![],
-        detail: json!({"reason": "the check declares neither a command nor a checker"}),
-        command_json: None,
-    }
-}
-
-fn run_command_check(
+fn prepare_command_check(
     store: &mut Store,
     request: &VerifyRequest,
     verification_id: &str,
@@ -579,25 +733,28 @@ fn run_command_check(
     command_value: &Value,
     root: &Path,
     snapshot_id: &str,
-) -> CheckOutcome {
+) -> CheckPreparation {
     let command: CommandSpec = match serde_json::from_value(command_value.clone()) {
         Ok(command) => command,
         Err(error) => {
-            return error_outcome(
+            return CheckPreparation::Outcome(error_outcome(
                 &format!("invalid command object: {error}"),
                 Some(command_value),
-            );
+            ));
         }
     };
     if command.argv.is_empty() || command.argv[0].is_empty() {
-        return error_outcome("command argv must not be empty", Some(command_value));
+        return CheckPreparation::Outcome(error_outcome(
+            "command argv must not be empty",
+            Some(command_value),
+        ));
     }
     let timeout_ms = command.timeout_ms.unwrap_or(60_000);
     if timeout_ms == 0 || timeout_ms > MAX_TIMEOUT_MS {
-        return error_outcome(
+        return CheckPreparation::Outcome(error_outcome(
             &format!("timeout_ms must be 1..={MAX_TIMEOUT_MS}"),
             Some(command_value),
-        );
+        ));
     }
     let env: Vec<(String, String)> = command
         .env
@@ -631,7 +788,7 @@ fn run_command_check(
                         "materialized": false,
                         "reason": error,
                     });
-                    return outcome;
+                    return CheckPreparation::Outcome(outcome);
                 }
             }
         }
@@ -659,7 +816,7 @@ fn run_command_check(
                         "container_started": false,
                         "reason": error,
                     });
-                    return outcome;
+                    return CheckPreparation::Outcome(outcome);
                 }
             }
         }
@@ -674,7 +831,7 @@ fn run_command_check(
                         "isolated": false,
                         "enforcement": "none",
                     });
-                    return outcome;
+                    return CheckPreparation::Outcome(outcome);
                 }
             }
         }
@@ -689,20 +846,54 @@ fn run_command_check(
                 "isolated": false,
                 "materialized": false,
             });
-            return outcome;
+            return CheckPreparation::Outcome(outcome);
         }
         None => match SandboxRun::workspace(root, None, command.cwd.as_deref()) {
             Ok(sandbox) => sandbox,
-            Err(error) => return error_outcome(&error.to_string(), Some(command_value)),
+            Err(error) => {
+                return CheckPreparation::Outcome(error_outcome(
+                    &error.to_string(),
+                    Some(command_value),
+                ))
+            }
         },
     };
-    let capture = match run_command_capture(
-        &exec_argv,
-        &sandbox.cwd,
-        &env,
-        Duration::from_millis(timeout_ms),
-        None,
-    ) {
+    CheckPreparation::Command(PreparedCommandCheck {
+        exec_argv,
+        env,
+        timeout_ms,
+        sandbox,
+        command_json,
+        grant_id: request.execution_grant.grant_id.clone(),
+        grant_reason: request.execution_grant.reason.clone(),
+        snapshot_id: snapshot_id.to_string(),
+    })
+}
+
+pub fn execute_verification_check(
+    handle: VerificationCheckHandle,
+    cancel: Option<&AtomicBool>,
+) -> ExecutedVerificationCheck {
+    let capture = match &handle.preparation {
+        CheckPreparation::Outcome(_) => None,
+        CheckPreparation::Command(prepared) => Some(run_command_capture(
+            &prepared.exec_argv,
+            &prepared.sandbox.cwd,
+            &prepared.env,
+            Duration::from_millis(prepared.timeout_ms),
+            cancel,
+        )),
+    };
+    ExecutedVerificationCheck { handle, capture }
+}
+
+fn finish_command_check(
+    store: &mut Store,
+    check: &ContractCheck,
+    mut prepared: PreparedCommandCheck,
+    result: std::result::Result<CommandCapture, CoreError>,
+) -> CheckOutcome {
+    let capture = match result {
         Ok(capture) => capture,
         Err(error) => {
             let state = if error.to_string().contains("not found") {
@@ -710,8 +901,8 @@ fn run_command_check(
             } else {
                 "error"
             };
-            sandbox.finish_container();
-            let sandbox_detail = sandbox.settle(state);
+            prepared.sandbox.finish_container();
+            let sandbox_detail = prepared.sandbox.settle(store, state);
             return CheckOutcome {
                 state: state.to_string(),
                 exit_code: None,
@@ -723,44 +914,40 @@ fn run_command_check(
                 artifacts: vec![],
                 detail: json!({
                     "reason": error.to_string(),
-                    "grant_id": request.execution_grant.grant_id,
+                    "grant_id": prepared.grant_id,
                     "sandbox": sandbox_detail,
                 }),
-                command_json,
+                command_json: prepared.command_json,
             };
         }
     };
     let stdout_digest = store.put_blob(&capture.stdout, "text/plain").ok();
     let stderr_digest = store.put_blob(&capture.stderr, "text/plain").ok();
+    prepared.sandbox.finish_container();
     let (state, predicate_detail, artifacts) = if capture.timed_out {
         (
             "timed_out".to_string(),
             json!({
                 "reason": "the check exceeded its declared timeout",
-                "timeout_ms": timeout_ms,
+                "timeout_ms": prepared.timeout_ms,
                 "process_audit": capture.process_audit.clone(),
             }),
             vec![],
         )
     } else if capture.cancelled {
-        (
-            "cancelled".to_string(),
-            json!({"reason": "cancelled"}),
-            vec![],
-        )
+        ("cancelled".to_string(), json!({"reason": "cancelled"}), vec![])
     } else {
-        sandbox.finish_container();
         evaluate_predicate(
             store,
             check,
             &check.predicate,
             capture.exit_code,
-            &sandbox.cwd,
-            &sandbox.eval_root,
-            snapshot_id,
+            &prepared.sandbox.cwd,
+            &prepared.sandbox.eval_root,
+            &prepared.snapshot_id,
         )
     };
-    let sandbox_detail = sandbox.settle(&state);
+    let sandbox_detail = prepared.sandbox.settle(store, &state);
     CheckOutcome {
         state,
         exit_code: capture.exit_code,
@@ -776,13 +963,13 @@ fn run_command_check(
             "stdout_truncated": capture.stdout_truncated,
             "stderr_truncated": capture.stderr_truncated,
             "process_audit": capture.process_audit,
-            "grant_id": request.execution_grant.grant_id,
-            "grant_reason": request.execution_grant.reason,
+            "grant_id": prepared.grant_id,
+            "grant_reason": prepared.grant_reason,
             "env_names": capture.env_names,
             "wall_ms": capture.wall_ms,
             "sandbox": sandbox_detail,
         }),
-        command_json,
+        command_json: prepared.command_json,
     }
 }
 
@@ -827,13 +1014,23 @@ impl SandboxRun {
         self.detail["container"] = container.detail(removed);
     }
 
-    /// Remove a passing sandbox. Non-passed states retain it and say so.
-    fn settle(&mut self, state: &str) -> Value {
+    /// Remove a passing sandbox. Non-passed states retain it with a TTL and
+    /// say so; the registry lets maintenance reclaim it later.
+    fn settle(&mut self, store: &mut Store, state: &str) -> Value {
         let retained = self.root.is_some() && state != "passed";
         if let Some(root) = &self.root {
             if !retained {
                 let _ = fs::remove_dir_all(root);
             }
+            let expires = retained
+                .then(|| crate::store::default_retained_expiry(crate::store::now_unix()));
+            let _ = store.settle_working_copy(
+                "verification_sandbox",
+                root,
+                retained,
+                retained.then_some("verification check did not pass"),
+                expires,
+            );
         }
         let mut detail = self.detail.clone();
         detail["retained"] = Value::Bool(retained);
@@ -961,6 +1158,7 @@ fn run_checker_check(
             root,
             Some(checker),
             None,
+            true,
         ),
         ("numeric.invariants.v1", "invariant") => {
             predicate::evaluate_invariant(store, predicate, root, Some(checker), None)
@@ -1044,6 +1242,7 @@ fn evaluate_predicate(
             root,
             None,
             exit_code,
+            true,
         ),
         "invariant" => predicate::evaluate_invariant(store, predicate, root, None, exit_code),
         "performance_budget" => {
@@ -1432,12 +1631,14 @@ fn verification_payload(store: &Store, project_id: &str, verification_id: &str) 
         String,
         i64,
         Option<i64>,
+        Option<String>,
+        Option<i64>,
     )> = store
         .conn
         .query_row(
             "SELECT changeset_id,state,changeset_revision,snapshot_id,base_snapshot_id,
                         contract_id,contract_digest,toolchain_digest,environment_json,state,
-                        verdict_json,started_at,finished_at
+                        verdict_json,started_at,finished_at,grant_id,cancel_requested_at
                  FROM verification_runs WHERE project_id=?1 AND verification_id=?2",
             (project_id, verification_id),
             |row| {
@@ -1455,6 +1656,8 @@ fn verification_payload(store: &Store, project_id: &str, verification_id: &str) 
                     row.get(10)?,
                     row.get(11)?,
                     row.get(12)?,
+                    row.get(13)?,
+                    row.get(14)?,
                 ))
             },
         )
@@ -1473,6 +1676,8 @@ fn verification_payload(store: &Store, project_id: &str, verification_id: &str) 
         verdict,
         started_at,
         finished_at,
+        grant_id,
+        cancel_requested_at,
     )) = row
     else {
         return Err(CoreError::not_found(format!(
@@ -1553,6 +1758,8 @@ fn verification_payload(store: &Store, project_id: &str, verification_id: &str) 
         "state": state,
         "verdict": verdict,
         "checks": checks,
+        "grant_id": grant_id,
+        "cancel_requested_at": cancel_requested_at,
         "started_at": started_at,
         "finished_at": finished_at,
     }))

@@ -10,8 +10,8 @@ use std::fs;
 use std::path::PathBuf;
 
 struct Fixture {
-    _dir: tempfile::TempDir,
     store: Store,
+    _dir: tempfile::TempDir,
     root: PathBuf,
     project: String,
     snapshot_id: String,

@@ -1,7 +1,7 @@
 {
   "package": "ARCHMELD_InitPack",
-  "version": "1.1",
-  "specification_date": "2026-11-26",
+  "version": "1.2",
+  "specification_date": "2026-11-29",
   "kind": "implementation_specification_pack_not_product",
   "excludes": [
     "PACK_MANIFEST.json",
@@ -10,8 +10,8 @@
   "files": [
     {
       "path": "acceptance/ACCEPTANCE.md",
-      "size_bytes": 4386,
-      "digest": "sha256:55b23fb6839a073d8673a5f87ece3b2da0a305d7404aeb6d3a8cef33867a44c9"
+      "size_bytes": 4788,
+      "digest": "sha256:b285f5b97228f31e4ea8bb383f2c15305845cccbdca30b4191a68ab2752fdb66"
     },
     {
       "path": "acceptance/fixtures/README.md",
@@ -20,13 +20,13 @@
     },
     {
       "path": "acceptance/requirements.json",
-      "size_bytes": 26648,
-      "digest": "sha256:2ce5325626363a0ac70ad517dc2469bedc60fc3d5d3b5c2ee5743c57e29c2cf3"
+      "size_bytes": 30453,
+      "digest": "sha256:97a2ccd97797df1ca477f76de8c35ccbf1d327693ceb926e3caafaf5c6de38db"
     },
     {
       "path": "acceptance/test-cases.json",
-      "size_bytes": 52640,
-      "digest": "sha256:1041a0412fc86e840a6d84e6c982b407c56e0acaadc584dcade325d7e57b56d3"
+      "size_bytes": 58912,
+      "digest": "sha256:dd0271e00ef44b8e3d68c5905794c22074b994a2ca8982aae5c1567654447b30"
     },
     {
       "path": "AGENTS.md",
@@ -45,18 +45,18 @@
     },
     {
       "path": "contracts/mcp-tools.json",
-      "size_bytes": 70312,
-      "digest": "sha256:cee3bbdea1a24a6adbd832336ecdf37bd596777f606b2d1a8902e56ab2544057"
+      "size_bytes": 77662,
+      "digest": "sha256:142da624deb1d4c0db661a0636924d891d05e422065c38ab3f121a208bd3b022"
     },
     {
       "path": "contracts/openapi.json",
-      "size_bytes": 52318,
-      "digest": "sha256:864c4736d3ac1f0580177d55ce8e1ff15ab4baa40689462274887a55f761d9e0"
+      "size_bytes": 62401,
+      "digest": "sha256:e8f731eae5a49caf0c493e80ac026a956b44a0da43a81eded88f5f634077a192"
     },
     {
       "path": "contracts/operation-coverage.json",
-      "size_bytes": 10263,
-      "digest": "sha256:07a01142458e4e45d3339e143b0d02bafdf377f2b761f5c3e87478f2253a445a"
+      "size_bytes": 12486,
+      "digest": "sha256:3090576ca31397f7b21eb202ca256d2d229662e7317f6c1dd812df3b11e80c63"
     },
     {
       "path": "contracts/README.md",
@@ -81,7 +81,7 @@
     {
       "path": "contracts/schemas/archmeld.schema.json",
       "size_bytes": 101418,
-      "digest": "sha256:03323aaeade853534b8a5db3b95faf5ff3a79f756e001452aa828c9fcf2a447f"
+      "digest": "sha256:348330afc701979d793104cab3f8145586162b499c52371917dfe39bc3a7068c"
     },
     {
       "path": "contracts/schemas/behavior-contract.schema.json",
@@ -185,8 +185,18 @@
     },
     {
       "path": "contracts/STORAGE_AND_TRANSACTION_MAP.md",
-      "size_bytes": 4124,
-      "digest": "sha256:57b282e4c4715b5f52a0b993f68fffdaa2562ca5b763bd7098258aff1a2dc5c9"
+      "size_bytes": 8311,
+      "digest": "sha256:6572d41ac3eb914f3c9f642bbe7fdf372d2f661d26237c3ea4fe904b97c34476"
+    },
+    {
+      "path": "contracts/surface-coverage.json",
+      "size_bytes": 3410,
+      "digest": "sha256:ac7f6240fb7c10e130e0f11b9839dd19b43b7103d6bc414e6230dd492ca566d3"
+    },
+    {
+      "path": "contracts/surface-effects.json",
+      "size_bytes": 29460,
+      "digest": "sha256:048d94a0770a9abe92505be146249cfd4ecbede2a8f6b63dd50fb057a875b037"
     },
     {
       "path": "docs/00_BLUEPRINT.md",
@@ -495,8 +505,8 @@
     },
     {
       "path": "execution/work-items.json",
-      "size_bytes": 46996,
-      "digest": "sha256:bc614300d44411135ec361a16e2d8c61299d6ee297b32ece708e32065e68d317"
+      "size_bytes": 48690,
+      "digest": "sha256:8185e654400bdfbe5efba01a2460c159c25552cb1266154c1d12451264196dd7"
     },
     {
       "path": "LICENSE",
@@ -510,8 +520,8 @@
     },
     {
       "path": "PACKAGE_CONTENTS.md",
-      "size_bytes": 1562,
-      "digest": "sha256:e6ed3b7bac2edcdd4dae4b904548b98ad93499399fdcd4ebf548d18be2278da4"
+      "size_bytes": 1642,
+      "digest": "sha256:21077aa306d142471b8b295f97cb470a8b34fa5867528a74d3ce1728fc8f627e"
     },
     {
       "path": "README.md",
@@ -595,8 +605,8 @@
     },
     {
       "path": "specs/S11_API_MCP_EVENTS.md",
-      "size_bytes": 4943,
-      "digest": "sha256:d069ff6c4329e0228e72ce2e4772cbfa60429fb9c4d2460ddfe47d12f7a8f50b"
+      "size_bytes": 7999,
+      "digest": "sha256:aa8adc7c6ebe7a52b472509d1eb417dd70b4eec173207471ddddb57761144dba"
     },
     {
       "path": "specs/S12_AGENT_CONTEXT_AND_INSTIGATOR.md",
@@ -671,7 +681,7 @@
     {
       "path": "tooling/check_pack.py",
       "size_bytes": 20082,
-      "digest": "sha256:fe557c2dfbb35ca84a139fc643eea5f6b5dd3e3c18c43dc1b857ea61e267a6d0"
+      "digest": "sha256:ebab15bc802ce878be3d5b896045fd280fba1fa63d6ff75b5ed1413ca1385ba4"
     },
     {
       "path": "tooling/requirements-validation.txt",

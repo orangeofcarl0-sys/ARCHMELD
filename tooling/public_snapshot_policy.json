@@ -138,6 +138,10 @@
     {
       "glob": "tooling/test_public_snapshot.py",
       "reason": "scanner test markers"
+    },
+    {
+      "glob": "docs/evidence/resource-cleanup-2026-12-10/MANIFEST.json",
+      "reason": "generated cleanup manifest; crate labels such as futures_task-* match the secret regex"
     }
   ]
 }

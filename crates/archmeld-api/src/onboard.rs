@@ -270,6 +270,126 @@ fn merge_rule_block(existing: &str, block: &str) -> String {
     }
 }
 
+fn rule_source(file_name: &str) -> Result<&'static str, String> {
+    match file_name {
+        "CLAUDE.md" => Ok(RULES_CLAUDE),
+        "AGENTS.md" => Ok(RULES_AGENTS),
+        other => Err(format!("unsupported rule file {other}")),
+    }
+}
+
+fn read_preimage(target: &Path) -> Result<Option<String>, String> {
+    match fs::read_to_string(target) {
+        Ok(text) => Ok(Some(text)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(format!("cannot read {}: {error}", target.display())),
+    }
+}
+
+/// Preview one rule-block write without touching the workspace. The returned
+/// `pre_image_digest` is what `init` re-checks immediately before writing.
+pub fn preview_rules(workspace: &Path, file_name: &str) -> Result<Value, String> {
+    let source = rule_source(file_name)?;
+    let target = workspace.join(file_name);
+    let existing = read_preimage(&target)?;
+    let merged = merge_rule_block(existing.as_deref().unwrap_or(""), source);
+    let action = match &existing {
+        None => "create",
+        Some(text) if text == &merged => "unchanged",
+        Some(text) if text.contains(RULE_BEGIN) && text.contains(RULE_END) => "replace_block",
+        Some(_) => "append_block",
+    };
+    Ok(json!({
+        "target": target.to_string_lossy(),
+        "kind": "agent_rules",
+        "action": action,
+        "pre_image_digest": existing
+            .as_deref()
+            .map(|text| hash::digest_bytes(text.as_bytes())),
+        "content_digest": hash::digest_bytes(merged.as_bytes()),
+        "written": false,
+    }))
+}
+
+/// The exact write plan shown by `init --dry-run` and re-checked before a real
+/// run. It lists repository rule files, the state root, the ledger snapshot and
+/// each MCP client command; it never creates anything.
+pub fn plan_init_writes(
+    workspace: &Path,
+    state: &Path,
+    project: &str,
+    clients: &[String],
+    write: bool,
+) -> Result<Vec<Value>, String> {
+    let mut writes = vec![
+        preview_rules(workspace, "AGENTS.md")?,
+        preview_rules(workspace, "CLAUDE.md")?,
+        json!({
+            "target": state.to_string_lossy(),
+            "kind": "state_root",
+            "action": if state.exists() { "reuse" } else { "create_dir" },
+            "pre_image_digest": Value::Null,
+            "content_digest": Value::Null,
+        }),
+        json!({
+            "target": format!("{}/state.sqlite3 + objects/", state.to_string_lossy()),
+            "kind": "ledger",
+            "action": "open_or_create",
+            "pre_image_digest": Value::Null,
+            "content_digest": Value::Null,
+        }),
+        json!({
+            "target": format!("{}/index-runs/", state.to_string_lossy()),
+            "kind": "index_export",
+            "action": "index_or_reuse_clean_snapshot",
+            "pre_image_digest": Value::Null,
+            "content_digest": Value::Null,
+        }),
+    ];
+    for client in clients {
+        let plan = plan_mcp_install(client, state, project)?;
+        let executable = !plan["command"]
+            .as_array()
+            .map(|command| command.is_empty())
+            .unwrap_or(true);
+        writes.push(json!({
+            "target": plan["target"],
+            "kind": "mcp_client_config",
+            "client": client,
+            "action": if write && executable { "execute" } else { "manual_or_preview" },
+            "argv": plan["command"],
+            "pre_image_digest": Value::Null,
+            "content_digest": Value::Null,
+        }));
+    }
+    Ok(writes)
+}
+
+/// Re-check the rule-file pre-images recorded by `plan_init_writes`. A changed
+/// `AGENTS.md`/`CLAUDE.md` between planning and writing aborts the run with
+/// `plan_stale` instead of overwriting a concurrent edit.
+pub fn verify_rule_preimages(workspace: &Path, plan: &[Value]) -> Result<(), String> {
+    for entry in plan {
+        if entry["kind"] != "agent_rules" {
+            continue;
+        }
+        let target = entry["target"]
+            .as_str()
+            .ok_or_else(|| "init plan entry has no target".to_string())?;
+        let file_name = Path::new(target)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| format!("cannot derive the rule file name from {target}"))?;
+        let current = preview_rules(workspace, file_name)?;
+        if current["pre_image_digest"] != entry["pre_image_digest"] {
+            return Err(format!(
+                "plan_stale: {target} changed after the write plan was computed; re-read the file and re-run init"
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// A real MCP stdio handshake: initialize, tools/list and one status call.
 /// This catches the "indexed but no workspace root" class of first-run bugs
 /// that a `--help` check cannot see.
@@ -316,25 +436,57 @@ pub fn health_check_with_binary(
             json!({
                 "jsonrpc": "2.0",
                 "id": 1,
-                "method": "initialize",
-                "params": {
-                    "protocolVersion": "2024-11-05",
-                    "capabilities": {},
-                    "clientInfo": {"name": "archmeld-init", "version": env!("CARGO_PKG_VERSION")}
-                }
+                "method": "server/discover",
+                "params": {"_meta": modern_meta()}
             }),
         )?;
-        let initialized = read_response(&receiver, 1, Duration::from_secs(5))?;
-        if initialized.get("error").is_some() {
-            return Err(format!("MCP initialize failed: {}", initialized["error"]));
+        let discovered = read_response(&receiver, 1, Duration::from_secs(5))?;
+        let modern = discovered.get("error").is_none()
+            && discovered["result"]["supportedVersions"].is_array();
+        let (server_info, protocol) = if modern {
+            (
+                discovered["result"]["_meta"]["io.modelcontextprotocol/serverInfo"].clone(),
+                "2026-07-28".to_string(),
+            )
+        } else {
+            send_line(
+                &mut stdin,
+                json!({
+                    "jsonrpc": "2.0",
+                    "id": 10,
+                    "method": "initialize",
+                    "params": {
+                        "protocolVersion": "2025-06-18",
+                        "capabilities": {},
+                        "clientInfo": {"name": "archmeld-init", "version": env!("CARGO_PKG_VERSION")}
+                    }
+                }),
+            )?;
+            let initialized = read_response(&receiver, 10, Duration::from_secs(5))?;
+            if initialized.get("error").is_some() {
+                return Err(format!("MCP initialize failed: {}", initialized["error"]));
+            }
+            send_line(
+                &mut stdin,
+                json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            )?;
+            (
+                initialized["result"]["serverInfo"].clone(),
+                initialized["result"]["protocolVersion"]
+                    .as_str()
+                    .unwrap_or("2025-06-18")
+                    .to_string(),
+            )
+        };
+        let mut list_params = json!({});
+        let mut call_params = json!({"name": "archmeld_status", "arguments": {}});
+        if modern {
+            list_params["_meta"] = modern_meta();
+            call_params["_meta"] = modern_meta();
         }
         send_line(
             &mut stdin,
-            json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
-        )?;
-        send_line(
-            &mut stdin,
-            json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}),
+            json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": list_params}),
         )?;
         let tools = read_response(&receiver, 2, Duration::from_secs(5))?;
         if tools.get("error").is_some() {
@@ -353,12 +505,7 @@ pub fn health_check_with_binary(
         }
         send_line(
             &mut stdin,
-            json!({
-                "jsonrpc": "2.0",
-                "id": 3,
-                "method": "tools/call",
-                "params": {"name": "archmeld_status", "arguments": {}}
-            }),
+            json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": call_params}),
         )?;
         let status = read_response(&receiver, 3, Duration::from_secs(10))?;
         if status.get("error").is_some() || status["result"]["isError"].as_bool() == Some(true) {
@@ -379,15 +526,24 @@ pub fn health_check_with_binary(
             "state": "ok",
             "binary": binary.to_string_lossy(),
             "project": project,
+            "protocol": protocol,
             "tools": names.len(),
             "tool_names": names,
-            "initialize": initialized["result"]["serverInfo"],
+            "initialize": server_info,
             "status": status_json,
         }))
     })();
     let _ = child.kill();
     let _ = child.wait();
     result
+}
+
+fn modern_meta() -> Value {
+    json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {},
+        "io.modelcontextprotocol/clientInfo": {"name": "archmeld-init", "version": env!("CARGO_PKG_VERSION")}
+    })
 }
 
 fn send_line(stdin: &mut std::process::ChildStdin, value: Value) -> Result<(), String> {
@@ -529,19 +685,19 @@ fn walk_files(
 /// Return true when `child` is the same path as, or nested under, `parent`.
 /// The state root must never be inside the repository being indexed.
 pub fn state_inside_workspace(state: &Path, workspace: &Path) -> Result<bool, String> {
-    let state = normalize_path(state)?;
-    let workspace = normalize_path(workspace)?;
-    let state = state.to_string_lossy().replace('\\', "/").to_lowercase();
-    let state = state.strip_prefix("//?/").unwrap_or(&state).to_string();
-    let workspace = workspace
-        .to_string_lossy()
-        .replace('\\', "/")
-        .to_lowercase();
-    let workspace = workspace
-        .strip_prefix("//?/")
-        .unwrap_or(&workspace)
-        .to_string();
-    Ok(state == workspace || state.starts_with(&format!("{workspace}/")))
+    path_inside(state, workspace)
+}
+
+/// Return true when `child` is the same path as, or nested under, `parent`.
+/// Comparisons are case-insensitive and component-aware on both platforms.
+pub fn path_inside(child: &Path, parent: &Path) -> Result<bool, String> {
+    let child = normalize_path(child)?;
+    let parent = normalize_path(parent)?;
+    let child = child.to_string_lossy().replace('\\', "/").to_lowercase();
+    let child = child.strip_prefix("//?/").unwrap_or(&child).to_string();
+    let parent = parent.to_string_lossy().replace('\\', "/").to_lowercase();
+    let parent = parent.strip_prefix("//?/").unwrap_or(&parent).to_string();
+    Ok(child == parent || child.starts_with(&format!("{parent}/")))
 }
 
 fn normalize_path(path: &Path) -> Result<PathBuf, String> {

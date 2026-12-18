@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "recorded_at": "2026-12-19",
+  "scope": "execution grant lifetime policy, revocation cancellation and all-AI credentials",
+  "schema_version_db": 30,
+  "adr": "docs/adr/ADR-076-grant-lifetime-revocation-and-ai-credentials.md",
+  "implemented": [
+    "scenario TTL default 1h / max 7d; verification default 24h / max 30d; omitted expiry applies default; expires_at and expires_in_seconds mutually exclusive",
+    "over-max and no_expiry require admin (HTTP admin/--token, CLI --admin-override); recorded in expires_source/policy_exception; legacy NULL expiry grandfathered",
+    "renewal creates a new grant_id with renewed_from and keeps the original scope; existing grant immutable",
+    "schema 30 grant/run binding columns; revoke persists active scenario and verification cancel requests, returns affected_runs/cancelled_count and is idempotent",
+    "cross-process CancelWatcher polls ledger cancel_requested_at or revoked grant; graceful SIGTERM/taskkill /T, 2s grace, then forced process-tree kill",
+    "verification prepare/execute/finish phases release Store lock during check commands; cancelled checks never pass or accept",
+    "stable principal id derived from role:name; secret matched by digest; duplicate secrets and names rejected",
+    "ARCHMELD_TOKEN and newline-separated ARCHMELD_PRINCIPALS env credentials when no auth flags are given; MCP remains local stdio read-only tokenless",
+    "human reviewer pilot marked out of scope; agent-only pilot accepted for all-AI tool"
+  ],
+  "verification": {
+    "core_lib": "54 passed",
+    "core_focused": "grants 5, verification 10, scenario_run 2, scenario_sandbox 4, causal_scenario 1",
+    "api_all": "exit 0",
+    "api_focused": "authority_http 7, grants_http 3, scenario_http 6, verification_http 2, cli_exit 10, trace_import_cli 10",
+    "architecture_debt": "passed (24 files over 800; sql 67/69/48; unwrap 46)",
+    "surface_effects": "passed (41 CLI / 70 HTTP)",
+    "surface_coverage": "passed",
+    "pack_reseal": "passed (138 files)",
+    "fast_lane": {
+      "command": [
+        "python",
+        "tooling/test_lane.py",
+        "--lane",
+        "fast",
+        "--check-budget"
+      ],
+      "exit_code": 0,
+      "duration_s": 265.671,
+      "target_fast_gb": 7.03,
+      "duplicates_gb": 1.26,
+      "budget_ok": true
+    }
+  },
+  "remaining": [
+    "MCP/status/brief/report materialize full arrays before cap in some paths",
+    "report bundle raw-trace inclusion names the runtime manifest rather than enumerating chunks",
+    "persistent credential table with per-credential expiry/revocation and host-agent provider identity deferred",
+    "clap subcommand headings wait for upstream"
+  ]
+}

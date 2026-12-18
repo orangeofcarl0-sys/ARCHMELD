@@ -14,9 +14,9 @@ use std::fs;
 const P: &str = "project.source.file";
 
 struct Fixture {
-    _dir: tempfile::TempDir,
     root: std::path::PathBuf,
     store: Store,
+    _dir: tempfile::TempDir,
     snapshot_id: String,
 }
 

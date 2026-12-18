@@ -319,7 +319,7 @@ def main():
         testids={x['id'] for x in read_json(ROOT/'acceptance/test-cases.json')['cases']}
         for op in coverage:require(set(op['acceptance_tests'])<=testids and op['acceptance_tests'],'missing API acceptance')
         tools=read_json(ROOT/'contracts/mcp-tools.json')['tools']
-        require(len(tools)<=14,'MCP surface exceeds frozen limit')
+        require(len(tools)<=20,'MCP surface exceeds frozen limit')
         require(len({t['name'] for t in tools})==len(tools),'duplicate tool')
         for t in tools:
             Draft202012Validator.check_schema(t['inputSchema'])

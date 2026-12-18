@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "recorded_at": "2026-12-18T15:14:00Z",
+  "mode": "apply",
+  "target_root": "<path>",
+  "temp_cutoff": "2026-12-01",
+  "deps": "keep-newest",
+  "planned": {
+    "actions": 106,
+    "bytes": 178650311,
+    "by_group": {
+      "deps": 178650311
+    }
+  },
+  "deleted_bytes": 178650311,
+  "deleted_gib": 0.17,
+  "free_before_gib": 164.77,
+  "free_after_gib": 164.94,
+  "errors": []
+}

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ARCHMELD local core specification",
-    "version": "1.0.0",
+    "version": "1.2.0",
     "description": "Design contract, not a running service. Server chooses an ephemeral loopback port and passes token through authenticated parent IPC. All responses are project-authorized; identifiers are not access capabilities."
   },
   "servers": [
@@ -46,6 +46,205 @@
               "application/json": {
                 "schema": {
                   "$ref": "./schemas/archmeld.schema.json#/$defs/Health"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/archmeld.schema.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit/access": {
+      "get": {
+        "operationId": "listAccessAudit",
+        "summary": "Authenticated-access audit after a sequence cursor; admin only",
+        "tags": [
+          "local-core"
+        ],
+        "parameters": [
+          {
+            "name": "after_sequence",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Audit entries and the next sequence cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/archmeld.schema.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/grants": {
+      "get": {
+        "operationId": "listExecutionGrants",
+        "summary": "List stored execution grants; optionally for one project",
+        "tags": [
+          "local-core"
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored grants and their revocation/expiry state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/archmeld.schema.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "issueExecutionGrant",
+        "summary": "Issue a stored scenario/verification grant bound to project, handle and optional snapshot",
+        "tags": [
+          "local-core"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The stored grant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/archmeld.schema.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/grants/{grant_id}/revoke": {
+      "post": {
+        "operationId": "revokeExecutionGrant",
+        "summary": "Revoke a stored execution grant",
+        "tags": [
+          "local-core"
+        ],
+        "parameters": [
+          {
+            "name": "grant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The revoked grant state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
                 }
               }
             }
@@ -1871,6 +2070,270 @@
         "responses": {
           "200": {
             "description": "Static workspace review against the base snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/archmeld.schema.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/source/file": {
+      "post": {
+        "operationId": "readSourceFile",
+        "summary": "readSourceFile",
+        "tags": [
+          "local-core"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read-only result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/archmeld.schema.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/architectures/{architecture_id}/check": {
+      "post": {
+        "operationId": "checkArchitecture",
+        "summary": "checkArchitecture",
+        "tags": [
+          "local-core"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read-only result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/archmeld.schema.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/architectures/{architecture_id}/diff": {
+      "post": {
+        "operationId": "checkArchitectureDiff",
+        "summary": "checkArchitectureDiff",
+        "tags": [
+          "local-core"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read-only result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/archmeld.schema.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/map/check": {
+      "post": {
+        "operationId": "checkMap",
+        "summary": "checkMap",
+        "tags": [
+          "local-core"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read-only result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/archmeld.schema.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/changesets/{changeset_id}/diff": {
+      "get": {
+        "operationId": "changesetDiff",
+        "summary": "changesetDiff",
+        "tags": [
+          "local-core"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read-only result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/archmeld.schema.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/review-reports": {
+      "get": {
+        "operationId": "listReviewReports",
+        "summary": "listReviewReports",
+        "tags": [
+          "local-core"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read-only result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/archmeld.schema.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/review-reports/{report_id}": {
+      "get": {
+        "operationId": "getReviewReport",
+        "summary": "getReviewReport",
+        "tags": [
+          "local-core"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read-only result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./schemas/archmeld.schema.json#/$defs/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/investigations/{investigation_id}": {
+      "get": {
+        "operationId": "getInvestigation",
+        "summary": "getInvestigation",
+        "tags": [
+          "local-core"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read-only result",
             "content": {
               "application/json": {
                 "schema": {

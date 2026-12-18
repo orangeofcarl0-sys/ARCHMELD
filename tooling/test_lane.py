@@ -72,6 +72,14 @@ PARSER_PACKAGES = [
     "codegraph-php",
     "codegraph-parser-api",
 ]
+LANE_TARGET_DIRS = {
+    "fast": "target-fast",
+    "core": "target-fast",
+    "server": "target-fast",
+    "parser": "target-fast",
+    "full": "target-canonical",
+    "evidence": "target-canonical",
+}
 
 
 class LaneError(RuntimeError):
@@ -126,7 +134,7 @@ def lane_commands(
         return [("server", command + ["--no-fail-fast"] + common)]
     if lane == "parser":
         parser_packages = [item for name in PARSER_PACKAGES for item in ("-p", name)]
-        return [("parser", parser_packages + ["--no-fail-fast"] + common)]
+        return [("parser", parser_packages + ["--lib", "--tests", "--no-fail-fast"] + common)]
     if lane == "fast":
         return [
             (
@@ -155,7 +163,7 @@ def lane_commands(
         return [
             (
                 "full",
-                ["-p", "archmeld-core", "-p", "archmeld-api", "--no-fail-fast"]
+                ["-p", "archmeld-core", "-p", "archmeld-api", "--lib", "--bins", "--tests", "--no-fail-fast"]
                 + common,
             ),
             (
@@ -203,6 +211,7 @@ def fast_overrides(args: argparse.Namespace, env: dict[str, str]) -> tuple[dict[
             provenance["sccache"] = "on"
             provenance["sccache_version"] = cache.get("version")
             provenance["sccache_dir"] = cache.get("cache_dir")
+            provenance["sccache_cache_size"] = cache.get("cache_size")
         else:
             provenance["sccache"] = "off"
             provenance["sccache_reason"] = cache.get("reason")
@@ -289,6 +298,7 @@ def run_evidence(args: argparse.Namespace) -> int:
         "ARCHMELD_GCC": os.environ["ARCHMELD_GCC"],
         "ARCHMELD_GXX": os.environ["ARCHMELD_GXX"],
         "ARCHMELD_PYTHON": python,
+        "CARGO_TARGET_DIR": args.target_dir,
     }
     run_start = int(time.time())
     head = git_head()
@@ -319,6 +329,8 @@ def run_evidence(args: argparse.Namespace) -> int:
                 "--locked",
                 "-j",
                 "2",
+                "--target-dir",
+                args.target_dir,
             ]
         )
         result = run_command(test, command, dict(os.environ))
@@ -368,12 +380,28 @@ def main() -> int:
     parser.add_argument("--sccache", choices=["auto", "on", "off"], default="auto")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument(
+        "--check-budget",
+        action="store_true",
+        help="exit 2 when target/duplicate/temp budgets are exceeded",
+    )
+    parser.add_argument("--max-target-gb", type=float, default=20.0)
+    parser.add_argument("--max-duplicates-gb", type=float, default=2.0)
+    parser.add_argument("--max-temp-gb", type=float, default=2.0)
     args = parser.parse_args()
+
+    if not args.target_dir:
+        args.target_dir = LANE_TARGET_DIRS[args.lane]
+    target_dir = Path(args.target_dir)
+    if not target_dir.is_absolute():
+        target_dir = ROOT / target_dir
+    args.target_dir = str(target_dir.resolve())
 
     started = time.monotonic()
     if args.lane == "evidence":
         result = run_evidence(args)
         if args.json:
+            (ROOT / "target").mkdir(parents=True, exist_ok=True)
             (ROOT / "target" / "test-lane-latest.json").write_text(
                 json.dumps(
                     {
@@ -381,6 +409,7 @@ def main() -> int:
                         "duration_s": round(time.monotonic() - started, 3),
                         "exit_code": result,
                         "head": git_head(),
+                        "target_dir": args.target_dir,
                     },
                     ensure_ascii=False,
                     indent=2,
@@ -390,15 +419,14 @@ def main() -> int:
             )
         return result
 
-    jobs = args.jobs if args.jobs is not None else (
-        4 if args.lane in {"fast", "core", "server", "parser"} else 2
-    )
+    jobs = args.jobs if args.jobs is not None else 2
     env, provenance = lane_env(args.lane, args)
     commands = lane_commands(args.lane, args, jobs)
     fingerprint = {
         "lane": args.lane,
         "jobs": jobs,
         "target_dir": args.target_dir,
+        "target_dir_resolved": args.target_dir,
         "include_timing": args.include_timing,
         "include_external": args.include_external,
         "provenance": provenance,
@@ -421,6 +449,53 @@ def main() -> int:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         return 0
 
+    # Monotonic structural-debt ratchet. It is deliberately cheap and runs
+    # before the cargo groups so a regression is reported even if a test later
+    # fails for an unrelated reason.
+    if args.lane == "fast":
+        debt = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "tooling/check_architecture_debt.py"),
+                "--check",
+            ],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+        )
+        if debt.returncode != 0:
+            print(debt.stdout, end="")
+            print(debt.stderr, end="", file=sys.stderr)
+            return debt.returncode
+        surface = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "tooling/check_surface_coverage.py"),
+                "--check",
+            ],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+        )
+        if surface.returncode != 0:
+            print(surface.stdout, end="")
+            print(surface.stderr, end="", file=sys.stderr)
+            return surface.returncode
+        effects = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "tooling/check_surface_effects.py"),
+                "--check",
+            ],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+        )
+        if effects.returncode != 0:
+            print(effects.stdout, end="")
+            print(effects.stderr, end="", file=sys.stderr)
+            return effects.returncode
+
     groups: list[dict[str, object]] = []
     failed = False
     for label, command in commands:
@@ -439,6 +514,23 @@ def main() -> int:
         "groups": groups,
         "exit_code": 1 if failed else 0,
     }
+    try:
+        sys.path.insert(0, str(ROOT / "tooling"))
+        import clean_workspace  # noqa: PLC0415
+
+        measured = clean_workspace.measure_target(Path(args.target_dir))
+        measured["gb"] = round(measured["total_bytes"] / 1024**3, 2)
+        measured["duplicates_gb"] = round(measured["duplicate_bytes"] / 1024**3, 2)
+        budget_ok = (
+            measured["gb"] <= args.max_target_gb
+            and measured["duplicates_gb"] <= args.max_duplicates_gb
+        )
+        summary["target"] = measured
+        summary["budget_ok"] = budget_ok
+        if args.check_budget and not budget_ok:
+            summary["exit_code"] = 2
+    except Exception as error:  # noqa: BLE001 - reporting must not hide the test result
+        summary["target_error"] = repr(error)
     if args.json:
         target = ROOT / "target" / "test-lane-latest.json"
         target.parent.mkdir(parents=True, exist_ok=True)

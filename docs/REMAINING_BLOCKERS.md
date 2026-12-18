@@ -1,8 +1,8 @@
 # ARCHMELD remaining blockers
 
-Audit date: 2026-11-27. Current phase: **project testing**. Full release-level
+Audit date: 2026-11-28. Current phase: **project testing**. Full release-level
 acceptance is not required in this phase; release-time items are recorded but do
-not block current test work. Audit base: the current HEAD (use `git rev-parse HEAD`; this file was last refreshed after the 2026-11-27 P01–P25 repairs; upstream pin is `ae4b2e54fc8ce1c074523943fc750b20f68bf8aa`, 0.21.2).
+not block current test work. Audit base: the current HEAD (use `git rev-parse HEAD`; this file was last refreshed after the 2026-11-28 Palimpsest closure; upstream pin is `ae4b2e54fc8ce1c074523943fc750b20f68bf8aa`, 0.21.2).
 This file separates **closed** work from **still-blocking** work. A blocker is
 only closed when the evidence path below exists and a real command produced it.
 It is not a roadmap wish list: every open item names a reproduction and a
@@ -12,9 +12,9 @@ closure condition.
 
 | Item | Result | Evidence |
 |---|---|---|
-| B030 AT067 runtime linkage | Seven groups captured with VizTracer, V8, clangd probe, JFR, EventPipe, Go pprof and a Rust probe; each trace imported into a bound snapshot and mapped to declared entities | `docs/release-evidence/B030-runtime-linkage.json`, command `#b030-language_runtime_linkage-perf-20261127-111213` |
-| B030 AT067 medium real projects | Lua 5.4.7, CPython asyncio, npm lib, OpenJDK `java.util.concurrent`, Newtonsoft.Json 13.0.3, Go `net/http`, CodeGraph crate; archive/source digests and builds verified | `docs/release-evidence/B030-medium-projects.json`, `adapters/languages/fixtures.lock.json`, command `#b030-language_medium_projects-perf-20261127-111213` |
-| B030 AT067 controlled rename | Seven real LSP renames applied to staging only, approved by exact prepared digest, journaled apply, rebuilt/rerun with identical output; same-named symbols untouched | `docs/release-evidence/B030-rename-apply.json`, command `#b030-language_rename_apply-perf-20261127-111213` |
+| B030 AT067 runtime linkage | Seven groups captured with VizTracer, V8, clangd probe, JFR, EventPipe, Go pprof and a Rust probe; each trace imported into a bound snapshot and mapped to declared entities | `docs/release-evidence/B030-runtime-linkage.json`, command `#b030-language_runtime_linkage-perf-20261128-012425` |
+| B030 AT067 medium real projects | Lua 5.4.7, CPython asyncio, npm lib, OpenJDK `java.util.concurrent`, Newtonsoft.Json 13.0.3, Go `net/http`, CodeGraph crate; archive/source digests and builds verified | `docs/release-evidence/B030-medium-projects.json`, `adapters/languages/fixtures.lock.json`, command `#b030-language_medium_projects-perf-20261128-012425` |
+| B030 AT067 controlled rename | Seven real LSP renames applied to staging only, approved by exact prepared digest, journaled apply, rebuilt/rerun with identical output; same-named symbols untouched | `docs/release-evidence/B030-rename-apply.json`, command `#b030-language_rename_apply-perf-20261128-012425` |
 | B030 AT066 scenarios | normal, slow consumer, bounded-queue backpressure, cancellation, simulated disconnect | `docs/release-evidence/B030-case-b-scenarios.json`, command `#b030-case-b-scenarios` |
 | B014 Rust runtime trace | Explicit Rust probe, 4001 spans, 4001 mapped, 2 observed relations | `docs/release-evidence/B030-runtime-linkage.json` |
 | B031 AT068 clean-machine indexing | Installed `archmeld` + `archmeld-index` index a workspace on Windows 11 and Ubuntu 24.04 with no Cargo/model/network | `docs/release-evidence/B031-install-tests.json` |
@@ -24,9 +24,289 @@ closure condition.
 
 `AT067` is now `passed` in the language matrix with `r1_naming_allowed: true`
 for the seven-language gate. AT068 clean-machine indexing/report is closed, and
-the real 0.21.2 upstream upgrade (AT077) passed on 2026-11-24. R1 is still not
-declared complete because Ubuntu GUI/VS Code host and macOS release runs remain
-external; the C++ WSL reference index is verified.
+the real 0.21.2 upstream upgrade (AT077) passed on 2026-11-24. R1 is defined by
+S15/AT068 as the Windows 11 x64 and Ubuntu 24.04 x64 CLI/container path;
+macOS and the Ubuntu GUI/VS Code host are explicitly unsupported/not tested and
+are not R1 acceptance gates. The C++ WSL reference index is verified.
+
+## 1.1 2026-11-28 full-closure slice
+
+Closed at HEAD `fd5c8758` with command records in `baseline/commands.ndjson`:
+
+| Item | Result | Evidence |
+|---|---|---|
+| MCP status paging | changed/added/deleted page independently; stale workspace/snapshot cursors rejected | `mcp.rs` unit tests; `#closure-targeted-tests-2026-11-28` |
+| Brief/map counts and budgets | one count vocabulary, finding `confidence`, map findings/gaps, top-level coverage/verification | `tests/brief.rs`; ADR-068 |
+| Review-report lifecycle | list/delete, 8 MiB cap, transactional pins, identity/digest verification, GC roots | store unit tests, `tests/diff_review.rs`; ADR-068 |
+| Provenance unknowns | non-git/subdirectory/snapshot-only states explicit; ambiguous duplicate moves | `tests/diff_review.rs`; ADR-068 |
+| Rule exception keys | assertion/limit in custom keys, duplicate rule ids rejected, result cap reported | `tests/blueprint_rules.rs`; ADR-064 |
+| Human reads/writes | `evidence import-human`, human/declared only, CAS attestation, structural ownership | `tests/human_evidence.rs`; ADR-069 |
+| I1 incremental parsing | stable work dir, persistent graph, deletion sweep, full export | `#i1-incremental-2026-11-28-b`; ADR-070 |
+| AT067 at HEAD | seven-language groups + verifier passed | `b030-*-perf-20261128-012425` |
+| B031 rebuild | Windows/Linux at `fd5c8758`, commit_consistency=true; CLI/container install, index, report, Chrome and VSIX install/uninstall | `#test-release-2026-11-28-e`, `B031-install-tests.json` |
+| Doctor | locked Python 3.11; failed=0 | `#doctor-2026-11-28-e` |
+
+Resolved by product decision (2026-12-19): the **reviewer pilot** is
+agent-only by design; the 12 durable `pi` sessions in
+`docs/evidence/reviewer-pilot-2026-11-28/` (arm B 6/6 matched, arm A 3/6)
+are the accepted validation for this all-AI tool, and a human reviewer study
+is out of scope.
+
+Still open after this slice:
+
+- **Full test lane** — attempted with `--jobs 1`; see `baseline/commands.ndjson`
+  for the recorded outcome. It is not claimed as passed unless that record is 0.
+- **B000 Ubuntu upstream suite** — not rerun in this slice; the upstream pin is
+  unchanged, so the 2026-11-27 evidence remains the record.
+- **I2 delta ledger and runtime reads/writes** — still out of scope. I1 parses
+  incrementally but publishes a complete snapshot/export.
+
+## 1.2 2026-11-28 structural-debt slice
+
+Closed under ADR-071 (behaviour-preserving; no contract/schema change):
+
+| Item | Result |
+|---|---|
+| SCIP length overflow | crafted varint now returns `invalid input`; unit + import tests |
+| Shared error/hash primitives | `CoreError` at `src/error.rs`; one `short_hash` wrapper; one content-tree digest |
+| Store containment | idempotency inserts outside `Store` 18→0; typed snapshot and latest-revision queries; one-line Store SQL 87→71, `tx.*` 70→61 |
+| Entry points | `cli.rs` 3,054→64; `api/lib.rs` 1,862→350; command tree pinned by a clap test |
+| Large functions | `check_rule` 626→32; `diff_snapshots` 427→106; `create_context_pack` 650→148; `change_brief` 531→228 |
+| Ratchet | `tooling/check_architecture_debt.py` runs in the fast lane; baseline only decreases |
+
+Deferred structural debt (not blockers for current R1 evidence):
+
+- `change_brief` remains 228 lines (160 is a warning line, not a hard gate). The residue is output
+  assembly plus the budget/unknown tail; splitting it needs a wide transport
+  struct and does not remove coupling.
+- Typed DTOs for review/status/brief beyond the existing typed keys.
+- One shared file-diff model behind drift, workspace review and snapshot diff.
+- Six remaining large functions: `import_codegraph_export`,
+  `publish_generation`, `import_trace`, `import_scip`, `check_map`,
+  `apply_changeset_with_hook`.
+- `Store.conn` privatisation once the remaining direct queries are typed.
+- An import-based self-architecture rule; candidate call edges are not
+  architecture evidence.
+
+## 1.3 2026-11-28 surface clarity (closed 2026-11-29)
+
+The exposure analysis is `docs/assessments/SURFACE-MAP-2026-11-28.md`; the
+community-practice survey behind the priorities is
+`docs/assessments/SURFACE-PRACTICES-2026-11-28.md`; the tool-ecosystem survey
+(gopls, SCIP, Semgrep, Sourcegraph, filesystem/Git MCP, CLI check/write
+conventions) is `docs/assessments/TOOL-ECOSYSTEM-PRACTICES-2026-11-29.md`, the
+REA case study is `docs/assessments/REA-CASE-STUDY-2026-11-29.md`, the
+read-only MCP review is `docs/assessments/READ-ONLY-SURFACE-REVIEW-2026-11-29.md`,
+and the implemented-but-unexposed inventory is
+`docs/assessments/IMPLEMENTED-NOT-EXPOSED-2026-11-29.md`.
+The split is unchanged: MCP is read-only (9 tools), the CLI has no
+approve/apply/gc/prune, and decisions stay on the local HTTP API.
+
+ADR-072 closed the dual-era protocol, brief budget pack, context pure read,
+bounded inspect/source/review, multi-project scope, audit fields, the snapshot
+file window, runtime/architecture/changeset/investigation/map/report exposure,
+`archmeld_analyze` truth, context inputs and roots/sessions.
+ADR-073 added the explicit CI exit contract, grouped help, the effects manifest,
+router/design coverage, per-tool `returnsTargetContent`, the single contract
+version 1.2 and the two-capabilities cross-links.
+ADR-074 added named principals, capability/scope enforcement, the access audit,
+separation of duties and the live workspace allowlist.
+ADR-075 turned scenario/verification grants into stored, expiring, revocable
+objects.
+
+| Closed item | Closure | Evidence |
+|---|---|---|
+| CI exit contract | `review-diff --exit-code`, `status --fail-on-stale`, `map check|status --exit-code`; 0 same / 1 changed / 2 check could not run; no flag keeps the old codes; `--help` and the guide state them | ADR-073; `tests/cli_exit.rs`; `spec.rs` unit tests |
+| Approver ≠ executor | approval stores `principal_id`; apply rejects the same principal when ≥2 principals are configured; single-principal mode reports `single_principal_override` | ADR-074; `core/tests/authority_separation.rs`; `tests/authority_http.rs` |
+| Help grouping / `Writes:` | commands are declared in group order; `after_help` prints the groups and exit table; every doc starts with `Read-only:`/`Writes ledger:`/`Writes workspace:`/`Handles secrets:`/`Launches a process:` | ADR-073; `spec.rs` help tests; OPERATOR_GUIDE |
+| Contract-vs-router coverage | `surface-effects.json` classifies every live `(method,path)`; 41 design operations are mapped, 14 are explicit `design_only`; no route rename | ADR-073; `tooling/check_surface_effects.py` |
+| Token has full authority | roles `read`/`propose`/`approve`/`execute`/`admin`; `/v1/capabilities` reports `authority` and the required capability per route comes from the effects manifest | ADR-074; `tests/authority_http.rs` |
+| Read scope unbounded | scoped credentials bind to project ids / `ws.` handles; global routes are denied to scoped credentials; every authenticated call is audited | ADR-074; `tests/authority_http.rs`; `access_audit` migration 0021 |
+| Scenario grant self-declared | grants are stored, bound to project/kind/handle/snapshot, expiring and revocable; `granted=true` is ignored; HTTP scenarios need `--allow-scenario-execution`; verify needs a `verification` grant | ADR-075; `core/tests/grants.rs`; `tests/grants_http.rs` |
+| Two `capabilities` names | `/v1/capabilities` names itself `model_and_adapter_capabilities` and points at `archmeld_capabilities`; the MCP tool points back at `http_counterpart`; no route rename | ADR-073; `tests/interpretation_http.rs`; `tests/mcp_stdio.rs` |
+| `index` state check | `index` rejects both nesting directions before creating the ledger; a test asserts the state directory is not created | ADR-073; `commands/index_tests.rs` |
+| Profile read-only precedence | no profile mechanism exists; capabilities report `tool_profile: null`; if one is added, read-only must filter the registry before explicit selection | ADR-074 (precondition) |
+| Effects documentation-only | `surface-effects.json` classifies every CLI command and live HTTP operation with read/write_state/write_workspace/write_external/launch_process/network/handle_secret; the checker runs in the fast lane | ADR-073; `tooling/check_surface_effects.py`; `tests` above |
+| Untrusted marker lacks a per-tool declaration | every declared tool carries `x-returns-target-content`; `tools/list` exposes it in `_meta`; capabilities reports it per tool | ADR-073; `tests/mcp_stdio.rs` |
+| `init` plan omits exact writes | `--dry-run` returns `writes[]` with targets, actions and pre-image digests; a real run re-checks them and fails `plan_stale` | ADR-073; `tests/onboard.rs` |
+| Guide lacks non-goals | the guide states the boundary is the state dir, workspace handle and token; `workspace_security.not_a_sandbox=true`; MCP read-only and `--no-auth` caveats | OPERATOR_GUIDE "Non-goals"; ADR-073/074 |
+
+Residual notes (not release blockers):
+
+- clap 4.6 has no per-subcommand `help_heading`; grouping is declaration order,
+  `after_help` and doc prefixes. A future clap may allow native headings.
+- `--allow-persisted-workspaces` default-deny changes restart behaviour: a
+  handle registered by an earlier server lifetime is rejected until the flag is
+  passed. The default was chosen so a restart cannot silently keep write access.
+- Separation is enforced only with at least two principals; a single-token
+  deployment is reported as `single_principal_override` rather than blocked.
+- Token expiry and per-credential revocation are not implemented; secret rotation is a restart with a new value and now keeps the stable principal id (ADR-076).
+- The effects vocabulary adds `write_external` and `network` beyond the original
+  five classes so backups and Instigator delivery are not misclassified.
+- `index` and `register_project_root` both check nesting; the duplicate is
+  intentional (one early, one at the store boundary).
+
+Further guards: do not add write/approval tools to MCP, do not add CLI
+approve/apply to mirror HTTP, and do not merge the inherited CodeGraph tool
+guide into the ARCHMELD surface.
+
+## 1.4 Deferred hardening and lifecycle (direction 2026-11-30)
+
+None of these is a defect; each needs a product/ops decision or an agent
+adapter. They are tracked here so they are not lost.
+
+### 1.4.1 Token provisioning (resolved 2026-12-19, ADR-076)
+
+Product decision: this is an all-AI tool; the default deployment is a single
+harness principal, while multiple AI role principals remain supported for
+separation of duties. `archmeld-serve` now reads `ARCHMELD_TOKEN` and
+newline-separated `ARCHMELD_PRINCIPALS` from the environment when no auth flags
+are given (explicit flags and `--no-auth` take precedence), keeping secrets out
+of argv. `principal.id` is derived from `role:name` rather than the secret and
+secrets are only matched by digest, so rotation by restart preserves identity;
+duplicate secrets and duplicate names are rejected. MCP remains a local stdio
+read-only tokenless surface. A persistent credential table with per-credential
+expiry/revocation and host-agent provider identity remains deferred; neither is
+required for the current local R1 boundary.
+
+### 1.4.2 Project-coupled state and storage accounting
+
+Current: `default_state_root` is
+`<LOCALAPPDATA>/ARCHMELD/projects/<hash of workspace path>`. The state root is
+rejected inside the workspace because the CAS stores source bytes. Moving the
+repository changes the hash and creates a new project.
+
+Direction: the generated state should belong to the project rather than to the
+ARCHMELD installation, while the heavy store stays relocatable.
+
+Recommended shape:
+
+- `<repo>/.archmeld/project.json` (committed): `schema_version`, `project_id`,
+  `state_root`, `created_at`, `archmeld_min_version`. `.archmeld/` is already
+  excluded from the snapshot and drift walkers.
+- Resolution order: `--state` > `ARCHMELD_STATE_ROOT` > `project.json` >
+  user-level default. `init` writes the pointer in `writes[]` with a digest.
+- `archmeld state relocate --to <path>` moves the store with a journal and
+  updates the pointer.
+- A fully project-local ledger (`<repo>/.archmeld/state`) is not the default:
+  the CAS stores a second copy of the repository's source, `git clean` or a
+  checkout can delete the ledger, and the "state root outside the workspace"
+  invariant exists for that reason. It can be an explicit opt-in
+  (`--state-inside-workspace`) after a `.gitignore` check and a warning.
+
+Analysis and control (part of "ARCHMELD manages its footprint"):
+
+- **Implemented (2026-12-12):** `archmeld storage status` reports SQLite/WAL,
+  CAS, `index-runs/`, `exports/` bytes, row counts (snapshots, runtime runs,
+  `access_audit`, `index_runs`, jobs, idempotency, retention/storage runs),
+  oldest access-audit/runtime timestamps and recent maintenance runs.
+- **Implemented (2026-12-12):** opt-in `storage prune` for `access_audit`,
+  `index_runs`, `runtime_runs`, terminal jobs, idempotency and events; audit
+  rows are exported as NDJSON + SHA256 before deletion and the watermark makes
+  old cursors return `resync_required`. `storage gc` adds a 24h grace window,
+  write lock and `storage_runs` audit.
+- **Implemented (2026-12-18, P0):** snapshot retention is no longer pinned by
+  derived `syntax` evidence and removes evidence `artifact_refs`; successful
+  multi-batch imports no longer look like active imports; failed imports
+  abort staging/batch rows; staging free pages are reclaimed automatically;
+  unchanged `index`/`refresh` reuse a clean snapshot with matching options;
+  `storage prune --snapshots-keep` exposes snapshot retention; `numeric-check`
+  no longer writes CAS artifacts; `storage status` adds `component_bytes`
+  for caches/staging/sandboxes/backups.
+- **Implemented (2026-12-18, P1a/P1b/P1c):** the immutable bridge export
+  artifact is gzip-compressed NDJSON in CAS (3.23 MB -> 0.38 MB first-index
+  CAS in the controlled fixture); runtime metric samples are stored in gzip
+  JSON chunks (`runtime_metric_chunks`, schema 23), cutting the T3 1M-event
+  database 169.1 MB -> 23.5 MB while timeline/summary keep legacy rows
+  readable; schema 24 chunks spans and links (`runtime_span_chunks`,
+  `runtime_link_chunks`) down to **4.8 MB (35x)**; schema 25 stores the
+  normalized trace artifact gzip-compressed (81.7 MB -> **4.14 MB**), leaving
+  T3 physical trace state at **8.95 MB (28x smaller)**; helper `RuntimeCalls`
+  dedup/sweep_orphans fixed and `storage prune --clear-index-cache` removes
+  rebuildable `index-graph`/`codegraph` caches.
+- **Implemented (2026-12-19, P2/resource closure):** published snapshot graphs
+  are content-addressed gzip CAS segments (schema 27/28): normalised entities
+  bucketed by source path and relations bucketed by call-site path deduplicate
+  unchanged chunks across snapshots/runs; per-run provenance, evidence and
+  diagnostics live in a compact snapshot overlay; later imports/runtime traces
+  write delta rows merged by the loader. Payload JSON in row-based tables stores
+  only non-column fields (legacy full payloads remain readable) and migration
+  26 drops redundant kind/role indexes; migration 28 preserves graph FK checks
+  for legacy snapshots via triggers while segment snapshots validate references
+  before delta writes. `storage status` adds `blob_accounting` (unreferenced,
+  orphan/untracked, missing and shared-blob savings) separate from
+  `component_bytes`, disk free/total bytes, and threshold `warnings[]`
+  (`ok|warning|critical`). Snapshot retention now has a reference-guarded
+  automatic default (keep 10) with `storage retention` show/configure
+  (`--keep-snapshots`, `--auto-prune`, dry-run unless `--apply`); no-op
+  automatic passes do not write audit rows. Controlled lab (120 files /
+  90,080 B source, 9,600 entities / 9,599 relations, direct batch import):
+  first-snapshot DB **47,362,048 -> 937,984 B (50.5x)**, two snapshots
+  **94,117,888 -> 1,077,248 B (87.4x)**, zero base graph rows in SQLite,
+  second snapshot CAS +65,780 B from reused chunks; row-representation probe
+  38,498,304 -> 26,836,992 B (1.43x). No open proposals remain in this
+  subsection.
+- **Implemented (2026-12-19, architecture foundation):** artifact registry and
+  manifest v2 helpers (`artifact/`), schema 29 `working_copies`/`storage_policy`
+  and format columns, working-copy guards wired into ChangeSet staging,
+  verification/scenario sandboxes, report temp trees and index work, import
+  self-checkpoint/reclaim, indexed-artifact backup, manifest-aware GC expansion,
+  `storage policy`/`storage maintain` CLI, header-v2 snapshot single authority
+  with compressed CAS manifest and rebuildable files projection, and graph
+  manifest v2 with per-bucket sidecars/bloom filters/summaries, shared
+  digest-keyed bounded chunk cache and lazy Store/query/context/cognition
+  reads. Fast invariants: `resource_invariants` (point lookup bounded, summary
+  reads zero chunks, snapshot header survives missing manifest) and CLI
+  policy/maintain tests. Runtime imports now write a single
+  `runtime_trace_manifest` plus shared `runtime_chunk` blobs (no duplicate
+  `runtime_*_chunks` rows; legacy tables remain dual-read, timeline skips
+  out-of-window chunks by manifest time bounds), and bridge export proofs are
+  content-defined line-boundary `export_chunk`s under an `export_proof`
+  manifest resolved by `resolve_export_proof`. Still open for a later slice:
+  MCP/status/report/brief still materialize some full result arrays before
+  capping, and report bundle raw-trace inclusion names the normalized manifest
+  rather than enumerating its chunks.
+
+### 1.4.3 Grant TTL policy (resolved 2026-12-19, ADR-076)
+
+- Sensible defaults and maximums apply: scenario default 1 hour / normal max
+  7 days; verification default 24 hours / normal max 30 days. Omitting expiry
+  applies the kind default; `expires_at` and `expires_in_seconds` (CLI
+  `--expires-in 30m|1h|7d`) are mutually exclusive.
+- Exceeding the normal maximum requires an admin principal (HTTP `admin` /
+  `--token`, CLI `--admin-override`). An admin may explicitly request
+  `no_expiry=true` / `--no-expiry` for either kind, including scenario, with
+  `expires_source`, `policy_exception`, and the HTTP access audit recording
+  the exception.
+- Expiry is checked at run start and does not cancel an already-started run
+  (revocation handles that). Legacy NULL-expiry rows are grandfathered.
+- Renewal never mutates the old row: a new `grant_id` records `renewed_from`
+  and must keep the original project/kind/workspace/snapshot scope.
+
+### 1.4.4 Revoke cancels running work (resolved 2026-12-19, ADR-076)
+
+- Schema 30 adds `grant_id`/`state`/`cancel_requested_at` to `scenario_runs`
+  and `grant_id`/`cancel_requested_at` to `verification_runs`. Active scenario
+  and verification runs are queryable by grant.
+- `revoke` marks the grant and persists cancellation requests for active
+  scenario and verification runs in one transaction, returning `affected_runs`
+  and `cancelled_count`; a second revoke is idempotent (`changed=false`, no new
+  cancellations). A ledger watcher polls the persistent request (and grant
+  revocation) so cancellation works across HTTP and CLI processes.
+- Cancellation is graceful first (SIGTERM / `taskkill /T`) followed by the
+  existing forced process-tree kill after a 2 second grace period.
+- Verification checks are cancellable (they do run child commands); the HTTP
+  verify route releases the Store lock between check phases so revoke and
+  other routes remain responsive. Cancelled checks record `state=cancelled`
+  and never pass or accept the ChangeSet.
+
+### 1.4.5 clap subcommand headings (wait for upstream)
+
+- No hand-written help renderer and no nested command tree (both would break the
+  pinned command surface).
+- Interim improvement: one group table in `spec.rs` generates `after_help` and
+  the completeness test, so declaration order cannot silently drift from the
+  help text. Only the renderer changes when clap exposes native headings.
 
 ## 2. Release-time items (deferred in the test phase)
 
@@ -145,6 +425,17 @@ field does not change their digests. This is a materialized allowlist,
 not OS-level confinement: a child process can still open absolute paths
 outside the copy. Evidence: `docs/release-evidence/B022-sandbox.json`,
 ADR-043.
+
+Palimpsest follow-ups (2026-11-28): brief findings/context/gaps, review
+provenance, structural snapshot diff, rule exceptions, review cost and
+report retention, and candidate-byte freeze are implemented and covered by
+ADR-062…067. Three items remain explicitly bounded: incremental indexing is
+not implemented (all index/refresh paths are full parse); real `reads`/`writes`
+evidence is accepted only from an external/future export producer, because
+CodeGraph 0.21.2 does not emit it; the reviewer study is a protocol only and
+has not been run. The review benchmark `perf-review-2026-11-28-b` measures
+capture/review/diff on a 200-file fixture and deliberately does not measure
+graph indexing.
 
 B026 webview paint closure (2026-10-31): the graph webview reports its own
 paint timeline and render completion, and the extension-host harness measures
@@ -295,7 +586,7 @@ upstream 0.21.2 upgrade drill (AT077) was executed and passed on 2026-11-24
 end-to-end export 3 files/9 nodes/9 edges); commit supervision (M3) and scoped
 multi-agent authority (M4) remain future work; the M2.5-A/B/C/D adherence
 slices are implemented (session rules, markdown card, AOCI block, session card,
-3-pair experiment), and E1/E2 are implemented; E4a ran and was no-go, so E3/E4b are not promoted. The P01–P25 self-analysis repairs are recorded in `SELF-ANALYSIS-FIX-2026-11-27.json`; B000 Ubuntu and B030 evidence predates 0.21.2 and the P01–P25 repairs. B031 was regenerated on 2026-11-27 but validates binaries built at `dd124ca1` (Windows), `af8fa2f9` (Linux CLI) and `49683c1d` dirty (Linux helper), so its package remains provisional until a rebuild from HEAD. Ubuntu GUI/macOS host runs remain deferred release items.” Do not claim R1 complete or a full release acceptance. The deferred host items are not current test blockers.
+3-pair experiment), and E1/E2 are implemented; E4a ran and was no-go, so E3/E4b are not promoted. The P01–P25 self-analysis repairs are recorded in `SELF-ANALYSIS-FIX-2026-11-27.json`; B030 evidence was regenerated at HEAD `fd5c8758` on 2026-11-28. B031 was rebuilt from `fd5c8758` on 2026-11-28: both platform bundles report `commit_consistency=true`, Windows/Ubuntu CLI install, clean index, report and headless Chrome checks passed, and the package remains `release_status=provisional` because VSIX install was blocked by a missing VS Code host (`AT068=partial`, `blocked_external`), not because the binaries are stale. Ubuntu GUI/VS Code host and macOS are outside R1 (S15/AT068): unsupported/not tested, not deferred gates.” Do not claim R1 complete or a full release acceptance until the VSIX check has run on a host with VS Code.
 
 ## 5. Reproduce the open state
 
